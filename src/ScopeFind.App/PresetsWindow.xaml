@@ -1,0 +1,50 @@
+<Window x:Class="ScopeFind.App.PresetsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Style="{StaticResource DesktopWindow}"
+        Width="730" Height="453" MinWidth="590" MinHeight="380" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="12">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="确定" Width="82" Height="28" Click="SaveClick" IsDefault="True" />
+                <Button Content="取消" Width="82" Height="28" Margin="6,0,0,0" IsCancel="True" />
+            </StackPanel>
+            <Button Content="导入 Everything CSV…" Padding="8,2" HorizontalAlignment="Left" Click="ImportClick" />
+        </DockPanel>
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="3*" /></Grid.ColumnDefinitions>
+            <DockPanel Margin="0,0,10,0">
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,7,0,0" Orientation="Horizontal">
+                    <Button Content="新增" Padding="9,3" Click="AddClick" />
+                    <Button x:Name="RemoveButton" Content="移除" Padding="9,3" Margin="6,0,0,0" Click="RemoveClick" />
+                </StackPanel>
+                <ListBox x:Name="ItemsBox" DisplayMemberPath="Name" AutomationProperties.Name="预设列表" SelectionChanged="SelectionChanged" />
+            </DockPanel>
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="Editor" DataContext="{Binding SelectedItem, ElementName=ItemsBox}">
+                    <TextBlock x:Name="Hint" TextWrapping="Wrap" Margin="0,0,0,6" />
+                    <Label Content="名称" Target="{Binding ElementName=NameBox}" />
+                    <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="80" />
+                    <Label Content="搜索式" Target="{Binding ElementName=QueryBox}" />
+                    <TextBox x:Name="QueryBox" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" MaxLength="2048" TextWrapping="Wrap" MinHeight="40" />
+                    <Label Content="宏（可选，如 workdocs，在搜索框输入 workdocs:）" Target="{Binding ElementName=MacroBox}" />
+                    <TextBox x:Name="MacroBox" Text="{Binding Macro, UpdateSourceTrigger=PropertyChanged}" MaxLength="32" />
+                    <TextBlock Margin="0,9,0,5" Text="匹配选项（半选为不覆盖当前设置）" />
+                    <WrapPanel>
+                        <CheckBox Content="大小写" IsThreeState="True" IsChecked="{Binding MatchCase}" Margin="0,0,10,5" />
+                        <CheckBox Content="全词" IsThreeState="True" IsChecked="{Binding WholeWord}" Margin="0,0,10,5" />
+                        <CheckBox Content="完整路径" IsThreeState="True" IsChecked="{Binding MatchPath}" Margin="0,0,10,5" />
+                        <CheckBox Content="正则" IsThreeState="True" IsChecked="{Binding Regex}" Margin="0,0,10,5" />
+                    </WrapPanel>
+                    <StackPanel x:Name="BookmarkFields">
+                        <Label Content="过滤器（打开书签时恢复）" Target="{Binding ElementName=SavedFilterBox}" />
+                        <ComboBox x:Name="SavedFilterBox" DisplayMemberPath="Label" SelectedValuePath="Key" SelectedValue="{Binding Filter, Mode=TwoWay}" />
+                        <Label Content="排序列" Target="{Binding ElementName=SortBox}" />
+                        <DockPanel>
+                            <CheckBox DockPanel.Dock="Right" Content="降序" IsChecked="{Binding Descending}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            <ComboBox x:Name="SortBox" DisplayMemberPath="Label" SelectedValuePath="Key" SelectedValue="{Binding Sort, Mode=TwoWay}" />
+                        </DockPanel>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

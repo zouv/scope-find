@@ -1,0 +1,151 @@
+<Window x:Class="ScopeFind.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:ScopeFind.App"
+        Style="{StaticResource DesktopWindow}"
+        Title="ScopeFind" Width="1020" Height="620" MinWidth="620" MinHeight="330"
+        WindowStartupLocation="CenterScreen" PreviewKeyDown="WindowKeyDown" AllowDrop="True" DragOver="FileDragOver" Drop="FileDrop">
+    <DockPanel>
+        <Menu DockPanel.Dock="Top" Padding="3,1">
+            <MenuItem Header="文件(_F)">
+                <MenuItem Header="打开(_O)" Click="OpenClick" InputGestureText="Enter" />
+                <MenuItem Header="打开所在文件夹" Click="OpenParentClick" />
+                <Separator />
+                <MenuItem Header="打开 EFU 离线清单…" Click="OpenEfuClick" InputGestureText="Ctrl+O" />
+                <MenuItem x:Name="CloseEfuMenu" Header="关闭离线清单" Click="CloseEfuClick" IsEnabled="False" />
+                <Separator />
+                <MenuItem Header="导出当前查询全部…" Click="ExportAllClick" InputGestureText="Ctrl+E" />
+                <MenuItem Header="仅导出选中项…" Click="ExportSelectedClick" />
+                <Separator />
+                <MenuItem Header="退出(_X)" Click="CloseClick" InputGestureText="Alt+F4" />
+            </MenuItem>
+            <MenuItem Header="编辑(_E)">
+                <MenuItem Header="复制完整路径" Click="CopyPathClick" InputGestureText="Ctrl+C" />
+                <MenuItem Header="复制文件名" Click="CopyNameClick" InputGestureText="Ctrl+Shift+C" />
+                <MenuItem Header="在选中目录中搜索" Click="SearchFolderClick" />
+                <MenuItem Header="清空搜索" Click="ClearClick" InputGestureText="Esc" />
+            </MenuItem>
+            <MenuItem Header="视图(_V)">
+                <MenuItem Header="聚焦搜索框" Click="FocusSearchClick" InputGestureText="Ctrl+F" />
+                <MenuItem x:Name="TopMenu" Header="总在最前" IsCheckable="True" Click="DisplayOptionsClick" />
+                <MenuItem x:Name="MetadataMenu" Header="显示创建时间与类型列" IsCheckable="True" Click="DisplayOptionsClick" />
+                <MenuItem Header="统计当前匹配总数" Click="CountClick" />
+                <MenuItem Header="索引状态…" Click="ShowStatusClick" />
+            </MenuItem>
+            <MenuItem Header="搜索(_S)">
+                <MenuItem Header="高级搜索…" Click="AdvancedClick" InputGestureText="Ctrl+Shift+S" />
+                <Separator />
+                <MenuItem x:Name="CaseMenu" Header="匹配大小写" IsCheckable="True" Click="SearchOptionsClick" />
+                <MenuItem x:Name="WordMenu" Header="匹配完整单词" IsCheckable="True" Click="SearchOptionsClick" />
+                <MenuItem x:Name="PathMenu" Header="匹配完整路径" IsCheckable="True" Click="SearchOptionsClick" />
+                <MenuItem x:Name="RegexMenu" Header="启用正则表达式" IsCheckable="True" Click="SearchOptionsClick" />
+                <Separator />
+                <MenuItem x:Name="FiltersMenu" Header="过滤器" />
+                <MenuItem Header="将当前查询添加到过滤器…" Click="AddFilterClick" />
+                <MenuItem Header="组织过滤器…" Click="ManageFiltersClick" InputGestureText="Ctrl+Shift+F" />
+            </MenuItem>
+            <MenuItem Header="书签(_B)">
+                <MenuItem Header="添加到书签…" Click="AddBookmarkClick" InputGestureText="Ctrl+D" />
+                <MenuItem Header="组织书签…" Click="ManageBookmarksClick" InputGestureText="Ctrl+Shift+B" />
+                <Separator />
+                <MenuItem x:Name="BookmarksMenu" Header="打开书签" />
+            </MenuItem>
+            <MenuItem Header="历史(_I)">
+                <MenuItem x:Name="RecordHistoryMenu" Header="记录搜索历史（本机）" IsCheckable="True" Click="ToggleHistoryClick" />
+                <MenuItem Header="查找搜索历史…" Click="HistoryClick" InputGestureText="Ctrl+H" />
+                <MenuItem Header="清空搜索历史…" Click="ClearHistoryClick" />
+            </MenuItem>
+            <MenuItem Header="工具(_T)">
+                <MenuItem Header="选项…" Click="OptionsClick" InputGestureText="Ctrl+P" />
+                <MenuItem Header="校准索引" Click="RefreshClick" InputGestureText="F5" />
+            </MenuItem>
+            <MenuItem Header="帮助(_H)">
+                <MenuItem Header="搜索语法" Click="SyntaxClick" />
+                <MenuItem Header="关于 ScopeFind" Click="AboutClick" />
+            </MenuItem>
+        </Menu>
+        <Grid DockPanel.Dock="Top" Margin="6,5,6,5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="146" /><ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="SearchBox" AutomationProperties.Name="搜索文件名" Height="27" Padding="5,2" MaxLength="2048"
+                     VerticalContentAlignment="Center" TextChanged="SearchTextChanged" />
+            <Button x:Name="HistoryButton" Grid.Column="1" Content="▾" Width="26" Click="QuickHistoryClick"
+                    AutomationProperties.Name="最近搜索" ToolTip="最近搜索（Alt+↓）" IsEnabled="False" />
+            <ComboBox x:Name="FilterBox" Grid.Column="2" Margin="6,0,0,0" DisplayMemberPath="Label"
+                      AutomationProperties.Name="搜索过滤器" SelectionChanged="FilterChanged" VerticalContentAlignment="Center" />
+            <Button Grid.Column="3" Margin="6,0,0,0" Padding="9,0" Content="选项…" Click="OptionsClick" />
+        </Grid>
+        <Border DockPanel.Dock="Top" x:Name="OfflineBanner" Visibility="Collapsed" Margin="6,0,6,5" Padding="8,4"
+                Background="{DynamicResource {x:Static SystemColors.InfoBrushKey}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="返回实时索引" Padding="7,1" Click="CloseEfuClick" />
+                <TextBlock x:Name="EfuText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+        <Border DockPanel.Dock="Bottom" Padding="7,3" AutomationProperties.Name="状态栏">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="3*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <TextBlock x:Name="IndexText" Text="正在读取配置…" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" x:Name="ResultText" Margin="7,0" Text=" " TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Height="25">
+                    <Button x:Name="CancelFileButton" Content="取消操作" Visibility="Collapsed" Margin="0,0,6,0" Padding="6,1" Click="CancelFileClick" />
+                    <Button x:Name="PrevButton" Content="上一页" Padding="7,1" Margin="0,0,4,0" IsEnabled="False" Click="PrevClick" />
+                    <Button x:Name="NextButton" Content="下一页" Padding="7,1" IsEnabled="False" Click="NextClick" />
+                </StackPanel>
+            </Grid>
+        </Border>
+        <Grid>
+            <DataGrid x:Name="ResultsGrid" AutomationProperties.Name="文件搜索结果" Margin="6,0,6,0"
+                      Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
+                      RowBackground="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
+                      AutoGenerateColumns="False" HeadersVisibility="Column" GridLinesVisibility="None"
+                      IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" RowHeight="23"
+                      CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="True" CanUserSortColumns="True"
+                      EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True"
+                      Sorting="SortResults" MouseDoubleClick="RowDoubleClick" PreviewMouseRightButtonDown="SelectOnRightClick">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn x:Name="NameColumn" Header="名称" SortMemberPath="Name" Width="2*" MinWidth="145">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate DataType="{x:Type local:DisplayRow}">
+                                <DockPanel LastChildFill="True" Margin="4,0">
+                                    <TextBlock DockPanel.Dock="Left" Width="19" Text="{Binding Symbol}" FontFamily="Segoe MDL2 Assets"
+                                               Foreground="{Binding SymbolBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                               ToolTip="{Binding Name}" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="路径" Binding="{Binding Parent}" SortMemberPath="ParentPath" Width="3*" MinWidth="125" />
+                    <DataGridTextColumn Header="大小" Binding="{Binding Size}" SortMemberPath="Size" Width="94" MinWidth="60" />
+                    <DataGridTextColumn Header="修改时间" Binding="{Binding Modified}" SortMemberPath="Modified" Width="148" MinWidth="120" />
+                    <DataGridTextColumn x:Name="CreatedColumn" Header="创建时间" Binding="{Binding Created}" SortMemberPath="Created" Width="148" MinWidth="120" Visibility="Collapsed" />
+                    <DataGridTextColumn x:Name="ExtensionColumn" Header="类型" Binding="{Binding Type}" SortMemberPath="Extension" Width="85" MinWidth="58" Visibility="Collapsed" />
+                </DataGrid.Columns>
+                <DataGrid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="打开" Click="OpenClick" />
+                        <MenuItem Header="打开所在文件夹" Click="OpenParentClick" />
+                        <MenuItem Header="在资源管理器中定位" Click="RevealClick" />
+                        <Separator />
+                        <MenuItem Header="复制完整路径" Click="CopyPathClick" />
+                        <MenuItem Header="复制文件名" Click="CopyNameClick" />
+                        <MenuItem Header="在此目录中搜索" Click="SearchFolderClick" />
+                    </ContextMenu>
+                </DataGrid.ContextMenu>
+            </DataGrid>
+            <Border x:Name="Welcome" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24"
+                    Padding="24,18" MaxWidth="370" Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}">
+                <StackPanel>
+                    <TextBlock Text="设置要搜索的目录" FontSize="19" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,6,0,14" TextWrapping="Wrap"
+                               Text="ScopeFind 只索引你添加的目录。可设置递归深度、排除子目录，并按文件名通配符筛选。" />
+                    <Button Content="添加索引目录…" HorizontalAlignment="Left" Padding="11,4" Click="OptionsClick" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

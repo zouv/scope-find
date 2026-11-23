@@ -1,0 +1,8 @@
+# 由 vibe-coding-starter/init.sh 生成；用来判断本项目的文档体系 / 脚手架是否落后于模板（升级见模板 README.md）。
+type=dotnet-native-desktop
+project_name=scope-find
+template_version=2026-11-19.1
+created=2026-11-22
+dotnet_ui=wpf
+dotnet_tfm=net10.0-windows
+dotnet_base_tfm=net10.0
