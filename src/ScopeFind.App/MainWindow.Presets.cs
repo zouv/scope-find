@@ -78,27 +78,22 @@ public partial class MainWindow
         catch (Exception ex) { SetMenus(); Warn("无法保存搜索预设：" + ex.Message); return false; }
     }
 
-    private void DisplayOptionsClick(object sender, RoutedEventArgs e)
-    {
-        if (!initialized || closing) { SetMenus(); return; }
-        SavePreferences(preferences with { AlwaysOnTop = TopMenu.IsChecked, ShowMetadata = MetadataMenu.IsChecked });
-    }
+    private async void DisplayOptionsClick(object sender, RoutedEventArgs e) => await SaveFromMenuAsync(settings with
+    { Desktop = desktop with { AlwaysOnTop = TopMenu.IsChecked, ShowMetadata = MetadataMenu.IsChecked } });
 
-    private void ToggleHistoryClick(object sender, RoutedEventArgs e)
-    {
-        if (!initialized || closing) { SetMenus(); return; }
-        if (!SavePreferences(preferences with { RecordHistory = RecordHistoryMenu.IsChecked })) return;
-        try { history = preferences.RecordHistory ? preferenceStore.LoadHistory() : []; }
-        catch (Exception ex) { Warn("读取搜索历史失败：" + ex.Message); }
-        UpdateHistoryControls();
-    }
+    private async void ToggleHistoryClick(object sender, RoutedEventArgs e) => await SaveFromMenuAsync(settings with
+    { Desktop = desktop with { RecordHistory = RecordHistoryMenu.IsChecked } });
 
-    private void UpdateHistoryControls() => HistoryButton.IsEnabled = preferences.RecordHistory;
+    private void UpdateHistoryControls() => HistoryButton.IsEnabled = desktop.RecordHistory;
 
     private void CommitSearch()
     {
-        pendingHistory = preferences.RecordHistory ? SearchBox.Text : null;
-        if (lastRequest is { } request && request == CurrentRequest()) CommitPendingHistory(request);
+        var changed = !string.Equals(activeSearchText, SearchBox.Text, StringComparison.Ordinal);
+        activeSearchText = SearchBox.Text;
+        UpdateQueryHint();
+        pendingHistory = desktop.RecordHistory ? activeSearchText : null;
+        if (changed) ResetPage();
+        else if (lastRequest is { } request && request == CurrentRequest()) CommitPendingHistory(request);
         else QueueSearch(immediate: true);
     }
 
@@ -110,11 +105,11 @@ public partial class MainWindow
 
     private void RememberSearch()
     {
-        if (!preferences.RecordHistory || lastRequest is not { } query) return;
+        if (!desktop.RecordHistory || historyClearing || saving || lastRequest is not { } query) return;
         try
         {
             if (history.Count > 0 && history[0].Text == query.Text && DateTime.UtcNow - history[0].UsedUtc < TimeSpan.FromMinutes(1)) return;
-            history = preferenceStore.Remember(history, query.Text);
+            history = preferenceStore.Remember(history, query.Text, desktop.History);
         }
         catch (Exception ex) { SetResult("未能保存此条历史", ex.Message); }
     }
@@ -122,14 +117,14 @@ public partial class MainWindow
     private void HistoryClick(object sender, RoutedEventArgs e)
     {
         if (!initialized || closing) return;
-        if (!preferences.RecordHistory) { Warn("搜索历史当前已关闭，可在“历史”菜单中启用。"); return; }
+        if (!desktop.RecordHistory) { Warn("搜索历史当前已关闭，可在“历史”菜单中启用。"); return; }
         var window = new HistoryWindow(history) { Owner = this };
         if (window.ShowDialog() == true) SetQuery(window.Query, options);
     }
 
     private void QuickHistoryClick(object sender, RoutedEventArgs e)
     {
-        if (!preferences.RecordHistory || !initialized || closing) return;
+        if (!desktop.RecordHistory || !initialized || closing) return;
         var menu = new ContextMenu { PlacementTarget = HistoryButton, Placement = PlacementMode.Bottom };
         foreach (var item in history.Take(12))
         {
@@ -144,11 +139,11 @@ public partial class MainWindow
         menu.IsOpen = true;
     }
 
-    private void ClearHistoryClick(object sender, RoutedEventArgs e)
+    private async void ClearHistoryClick(object sender, RoutedEventArgs e)
     {
-        if (!initialized || closing || MessageBox.Show(this, "删除本机保存的 ScopeFind 搜索历史？不会改变书签、过滤器或索引。",
+        if (!initialized || closing || saving || MessageBox.Show(this, "删除本机保存的 ScopeFind 搜索历史？不会改变书签、过滤器或索引。",
             "清空搜索历史", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
-        try { preferenceStore.ClearHistory(); history = []; pendingHistory = null; }
+        try { await ClearStoredHistoryAsync(); }
         catch (Exception ex) { Warn("无法清空历史：" + ex.Message); }
     }
 }

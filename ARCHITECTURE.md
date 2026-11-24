@@ -12,6 +12,8 @@
 | 查询、排序、性能 | Core 的 Search 与 IndexDatabase | 设置窗、打包 | §2–4 |
 | 预设、历史、配置迁移 | Core 的 Configuration、App 的 OptionsWindow／PresetsWindow | Scanner | §2–4 |
 | 窗口、命令行、文件列表 | App 的 MainWindow.*、App、InstanceChannel，Core 的 LaunchSearch／ResultFiles | 索引写入 | §2–4 |
+| 桌面生命周期、样式 | App 的 DesktopIntegration、Appearance、MainMenuStyles、AboutWindow；Core 的 DesktopSettings；scripts/desktop.ps1 | 索引格式、预设迁移 | §2–4、§7 |
+| 应用图标 | docs/icons、ScopeFind.App.csproj、App.xaml | Core、搜索流程 | §2 |
 | 验证、发布 | tests、scripts、Directory.Build.props | 实现细节 | §6 |
 
 ## 1. 文件职责
@@ -21,9 +23,12 @@
 | Core/Configuration | ScopeSettings/SettingsStore 管目录级 INI；SearchPreferences(Store) 管过滤器、书签、历史；EverythingPresets 和 BoundedCsv 管兼容导入 |
 | Core/Indexing | ScopePlan/IndexPattern/PathRules 管裁剪和归属；DirectoryScanner 枚举与应用事件；IndexEngine 单写入任务；IndexDatabase 管 SQLite 读写和迁移 |
 | Core/Search | QueryParser/DateRange 生成参数化谓词；AdvancedQuery/LaunchSearch 构造查询；FileListSnapshot/ResultFiles 管离线库和流式导出 |
-| App | App/InstanceChannel 管同用户/profile 单实例；MainWindow 连接查询、状态与翻页，其 Files/Presets 分部接文件与预设；对话框用原生 WPF |
+| App | App/InstanceChannel 管同用户/profile 单实例与受管退出；MainWindow 连接查询、状态与翻页；Files/Presets 处理离线清单与预设 |
+| App 桌面层 | DesktopIntegration 管托盘和热键；Appearance 管深浅及高对比度资源；MainMenuStyles 管主菜单；AboutWindow 是拥有者模态对话框 |
+| App 结果图标 | ResultIcon 按可视行调度；ShellIcons 按类型与尺寸复用 Windows Shell 图标，不访问结果路径 |
 | tests | ScopeFind.Tests 跑真实目录、索引、迁移、查询与文件格式；ScopeFind.App.Tests 跑 WPF STA 集成用例 |
 | scripts、manager.sh、*.bat | 生命周期、构建、验证与包事务，不修改用户数据或第三方设置 |
+| docs/icons | 图标 SVG 与导出脚本、PNG 预览、多尺寸 Windows ICO |
 | docs、根 Markdown | 使用说明、AI 协作导航；版本唯一处是 Directory.Build.props 的 Version |
 
 ## 2. 常见任务 → 入口
@@ -32,18 +37,23 @@
 - 增量或漏更新：IndexEngine.EnsureWatcher / Mark / ScanRoot → DirectoryScanner.ApplyChanges / Scan。
 - 新查询或新字段：QueryParser.Term / TextSql / Date → IndexDatabase.WriteBatch / ReadRows；同一谓词用于分页、计数和导出。
 - CLI：LaunchSearch.Parse / Compose → App.OnStartup → InstanceChannel.SendAsync / ListenAsync → MainWindow.Receive。
+- 关窗驻留：MainWindow.OnClosing → UpdateTrayIcon → 隐藏；托盘、全局键和重复启动共用 ActivateForSearch；明确退出走 RequestExit。
+- 样式：Appearance.Apply 切换 Fluent 调色资源和 SfOptionCheck；主菜单静态弹出模板见 MainMenuStyles；MainWindow.AboutClick 打开 AboutWindow。
 - 预设与历史：MainWindow.RebuildChoices / CommitSearch → PresetsWindow / SearchPreferencesStore；兼容导入 EverythingPresets.Import。
 - EFU：MainWindow.OpenSnapshotAsync → FileListSnapshot.OpenAsync → ResultFiles.ParseEfu；导出 ResultFiles.WriteQuery。
+- 应用图标：docs/icons/scope-find.svg → _build.py → scope-find.ico；ScopeFind.App.csproj 将同一 ICO 用于 EXE 和 WPF Resource，App.xaml 的 DesktopWindow 样式引用它。
 
 ## 3. 关键链路
 
 1. ApplyAsync 规范化设置。SyncScopes 事务清除变更或移除范围的条目，已匹配的持久化索引可先查询。先挂监听，再逐根校准；批量写入，完整扫描才删未观察行。离线/权限不足保留旧记录并显示状态。
 2. WPF 对逐键请求防抖、取消旧请求。IndexEngine 用单查询读门，SQLite progress handler 取消扫描。排序使用二级索引加 rowid，同条件下结果顺序稳定；LIMIT + OFFSET 只取一页加一行，不逐键 COUNT。按需统计和导出走单独读门。
 3. EFU 流解析写入临时库；打开、查询、退出与实时库分离，不访问记录目标。导出采用同一 SQLite 读取快照和同目录临时文件，校验后原子替换目标，取消不发布。
-4. 以用户/会话/profile 哈希命名 Mutex 和管道；管道仅当前用户，帧有大小与超时边界。第二实例只传结构化打开请求，绝不代替用户配置索引范围。
+4. 以用户/会话/profile 哈希命名 Mutex 和激活管道。第二实例只传结构化打开请求，不修改索引范围。另有仅同用户的退出管道，以受管 PID + 进程启动时间命名；脚本核对路径和启动时间，窗口隐藏时也不发普通关窗消息。
+5. 托盘驻留不销毁主窗口、查询或 EFU。隐藏时取消结果查询和防抖，保持索引监听；恢复后补查。真正退出清退 Shell 资源、取消文件操作、处置 SQLite；Windows 结束会话不触发驻留。
 
 ## 4. 契约与边界
 
+- `[Desktop] close_to_tray` 默认关闭；`show_tray_icon` 控制前台是否也显示托盘图标，后台自动显示。缺少通知区域时不隐藏。
 - ScopeSettings 的每根规则与全局规则叠加，排除优先；显式嵌套根有独立规则，但全局排除仍生效；程序 profile 整棵子树排除。
 - SearchRequest：Limit 是每页上限，Offset 从 0 起，count: 是全查询上限。重名/同大小对比当前数据源，不查文件内容。时间按本地日期解释，存 UTC ticks，未知时间与属性不强造值。
 - SearchFilter 额外 AND 搜索式；打开 SearchBookmark 恢复搜索式、匹配选项、排序及过滤器，不切换数据源或写 INI。宏独立解析、有环检测和展开预算。历史默认不记录。
@@ -55,6 +65,9 @@
 使用 manager.sh：test / verify / package。Release 为 win-x64 独立包；Debug 为依赖桌面运行时的调试包。已启用逐个文件清单和 ZIP 校验。可用 SCOPE_FIND_PROFILE 隔离临时 GUI 测试，用 SCOPE_FIND_BENCHMARK_FILES 启用真实建库基准。
 
 ## 7. 设计取舍
+
+- WPF Fluent 顶层菜单有额外垂直留白，子菜单还带独立界面动画。仅主菜单替换为静态、非透明 Popup 模板，保留 MenuItem 的按键、访问键和展开放置行为；不要通过重建菜单或计时器隐藏闪动。
+- 选项复选框的显式样式必须基于当前主题的隐式样式并使用动态资源；否则可能回落到系统默认黑字模板。
 
 - 不要求管理员权限，优先按目录裁剪和兼容普通目录/UNC，不在默认发布里实现 NTFS/USN 卷快路径或全文。保存的是索引数据，不是 Everything DB 格式。
 - 普通任意位置子串匹配仍可能扫候选；starts-with/精确父目录/扩展名和 under: 可借 B-tree。深页 OFFSET 比浅页昂贵；可先缩小条件。避免为短名称/高更新目录默认写入三元组倒排索引。

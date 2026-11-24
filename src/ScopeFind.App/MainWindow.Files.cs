@@ -65,6 +65,7 @@ public partial class MainWindow
     private void RenderSource()
     {
         OfflineBanner.Visibility = snapshot is null ? Visibility.Collapsed : Visibility.Visible;
+        SourceLabel.Text = snapshot is null ? "实时索引" : "只读离线清单";
         CloseEfuMenu.IsEnabled = snapshot is not null;
         if (snapshot is { } list)
         {

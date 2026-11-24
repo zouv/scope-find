@@ -5,3 +5,7 @@
 *.ps1 text eol=lf
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# Generated desktop icons are binary (not LFS pointers).
+*.png binary
+*.ico binary

@@ -15,7 +15,34 @@ internal static class InstanceChannel
     private const int TimeoutMs = 3500;
     private const PipeOptions Flags = PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly;
 
-    internal static async Task ListenAsync(string name, Action<LaunchSearch> receive, CancellationToken token)
+    internal static Task ListenAsync(string name, Action<LaunchSearch> receive, CancellationToken token) =>
+        ListenAsync(name, async (server, limit) =>
+        {
+            var length = new byte[4];
+            await server.ReadExactlyAsync(length, limit).ConfigureAwait(false);
+            var size = BinaryPrimitives.ReadInt32LittleEndian(length);
+            if (size is <= 0 or > MaxMessage) return;
+            var bytes = new byte[size];
+            await server.ReadExactlyAsync(bytes, limit).ConfigureAwait(false);
+            var request = JsonSerializer.Deserialize<LaunchSearch>(bytes);
+            if (request is null || request.Help) return;
+            request.CheckLengths();
+            receive(request);
+            await server.WriteAsync(new byte[] { 1 }, limit).ConfigureAwait(false);
+        }, token);
+
+    // Separate from profile activation: stop targets exactly the script-managed PID/start time.
+    internal static Task ListenForExitAsync(string name, Func<CancellationToken, Task<bool>> requestExit, CancellationToken token) =>
+        ListenAsync(name, async (server, limit) =>
+        {
+            var command = new byte[1];
+            await server.ReadExactlyAsync(command, limit).ConfigureAwait(false);
+            if (command[0] != 1) return;
+            command[0] = await requestExit(limit).ConfigureAwait(false) ? (byte)1 : (byte)0;
+            await server.WriteAsync(command, limit).ConfigureAwait(false);
+        }, token);
+
+    private static async Task ListenAsync(string name, Func<NamedPipeServerStream, CancellationToken, Task> process, CancellationToken token)
     {
         while (!token.IsCancellationRequested)
         {
@@ -25,17 +52,7 @@ internal static class InstanceChannel
                 await server.WaitForConnectionAsync(token).ConfigureAwait(false);
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
                 limit.CancelAfter(TimeoutMs);
-                var length = new byte[4];
-                await server.ReadExactlyAsync(length, limit.Token).ConfigureAwait(false);
-                var size = BinaryPrimitives.ReadInt32LittleEndian(length);
-                if (size is <= 0 or > MaxMessage) continue;
-                var bytes = new byte[size];
-                await server.ReadExactlyAsync(bytes, limit.Token).ConfigureAwait(false);
-                var request = JsonSerializer.Deserialize<LaunchSearch>(bytes);
-                if (request is null || request.Help) continue;
-                request.CheckLengths();
-                receive(request);
-                await server.WriteAsync(new byte[] { 1 }, limit.Token).ConfigureAwait(false);
+                await process(server, limit.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or JsonException or OperationCanceledException)

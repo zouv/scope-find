@@ -1,0 +1,30 @@
+<Window x:Class="ScopeFind.App.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource DesktopWindow}" Title="关于 ScopeFind"
+        Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource SfBase}" BorderBrush="{DynamicResource SfStroke}"
+                BorderThickness="0,1,0,0" Padding="20,12">
+            <Button x:Name="CloseButton" Content="关闭" HorizontalAlignment="Right" MinWidth="70" Padding="14,4"
+                    Style="{DynamicResource AccentButtonStyle}" IsDefault="True" IsCancel="True" Click="CloseClick" />
+        </Border>
+        <Border Background="{DynamicResource SfSurface}" Padding="28,24,28,26">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="64" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Image x:Name="ProductIcon" Width="56" Height="56" HorizontalAlignment="Left" VerticalAlignment="Top"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <StackPanel Grid.Column="1" Margin="18,0,0,0">
+                    <TextBlock x:Name="ProductName" FontSize="23" FontWeight="SemiBold" Foreground="{DynamicResource SfText}" />
+                    <TextBlock x:Name="ProductVersion" Margin="0,4,0,0" Style="{StaticResource SfMutedText}" />
+                    <TextBlock Margin="0,14,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SfText}" LineHeight="21"
+                               Text="轻量级 Windows 文件搜索工具，只索引你选定的目录。支持实时更新、灵活筛选和离线文件清单，无需管理员权限。" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </DockPanel>
+</Window>

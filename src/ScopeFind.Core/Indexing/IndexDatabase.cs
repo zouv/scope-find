@@ -120,6 +120,15 @@ internal sealed class IndexDatabase : IDisposable
         tx.Commit();
     }
 
+    internal void ClearEntries(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using var tx = writer.BeginTransaction();
+        Execute(tx, "DELETE FROM entries");
+        token.ThrowIfCancellationRequested();
+        tx.Commit();
+    }
+
     internal void UpsertBatch(string scope, bool reconcile, IReadOnlyList<EntryData> entries, CancellationToken token)
     {
         if (entries.Count == 0) return;

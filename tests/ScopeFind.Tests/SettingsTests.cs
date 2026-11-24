@@ -34,6 +34,44 @@ public sealed class SettingsTests
     }
 
     [Fact]
+    public void DesktopIniMigratesLegacyViewAndHistoryAndPreservesExplicitDisabledKeys()
+    {
+        using var box = new Sandbox();
+        Directory.CreateDirectory(box.Store.ProfileDirectory);
+        File.WriteAllText(box.Store.FileName, "[ScopeFind]\nresult_limit=40\nmatch_case=1\n");
+        var old = box.Store.Load();
+        Assert.Null(old.Desktop);
+        var legacy = SearchPreferences.Empty with { AlwaysOnTop = true, ShowMetadata = true, RecordHistory = true };
+        var desktop = DesktopSettings.FromLegacy(legacy) with
+        {
+            Theme = DisplayTheme.Dark, CompactRows = false, CloseToTray = true, LiveSearch = false,
+            History = new(30, 140), Shortcuts = ShortcutSettings.Default with { ShowWindow = "Ctrl+Alt+Space", Refresh = "" }
+        };
+        box.Store.Save(old with { Desktop = desktop });
+        var loaded = box.Store.Load();
+        Assert.Equal(desktop, loaded.Desktop);
+        Assert.Equal((40, true), (loaded.ResultLimit, loaded.Search.MatchCase));
+        Assert.True(loaded.Desktop!.AlwaysOnTop && loaded.Desktop.ShowMetadata && loaded.Desktop.RecordHistory);
+        var ini = File.ReadAllText(box.Store.FileName);
+        Assert.Contains("key_refresh=", ini, StringComparison.Ordinal);
+        Assert.Contains("close_to_tray=1", ini, StringComparison.Ordinal);
+        Assert.False(loaded.Desktop.ShowTrayIcon);
+    }
+
+    [Fact]
+    public void MissingDesktopKeysGetDefaultsAndInvalidNumbersAreRejected()
+    {
+        using var box = new Sandbox();
+        Directory.CreateDirectory(box.Store.ProfileDirectory);
+        File.WriteAllText(box.Store.FileName, "[Desktop]\nshow_metadata=1\n");
+        Assert.Equal(DesktopSettings.Default with { ShowMetadata = true }, box.Store.Load().Desktop);
+        File.WriteAllText(box.Store.FileName, "[Desktop]\nhistory_limit=251\n");
+        Assert.Throws<ArgumentException>(box.Store.Load);
+        Assert.Throws<ArgumentException>(() => box.Store.Save(ScopeSettings.Empty with
+        { Desktop = DesktopSettings.Default with { Shortcuts = ShortcutSettings.Default with { FocusSearch = "F5\nfoo=bar" } } }));
+    }
+
+    [Fact]
     public void EverythingImportIsReadOnlyAndNeverEnablesVolumeIndexing()
     {
         using var box = new Sandbox();
@@ -45,6 +83,7 @@ public sealed class SettingsTests
                   "ntfs_volume_paths=C:\\,D:\\nmatch_path=1\noperator_precedence=1\n";
         File.WriteAllText(path, ini, Encoding.Unicode);
         var config = SettingsStore.ImportEverything(path);
+        Assert.Null(config.Settings.Desktop);
         var root = Assert.Single(config.Settings.Folders);
         Assert.Equal(folder, root.Path);
         Assert.False(root.Monitor);

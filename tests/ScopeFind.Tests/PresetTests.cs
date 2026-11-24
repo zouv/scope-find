@@ -35,6 +35,24 @@ public sealed class PresetTests
     }
 
     [Fact]
+    public void HistoryRetentionPrunesByAgeAndCountWithoutCreatingAnEmptyFile()
+    {
+        using var box = new Sandbox();
+        var store = new SearchPreferencesStore(box.Store.ProfileDirectory);
+        var file = Path.Combine(box.Store.ProfileDirectory, "SearchHistory.json");
+        Assert.Empty(store.PruneHistory(new(8, 2)));
+        Assert.False(File.Exists(file));
+        var now = DateTime.UtcNow;
+        store.Remember([new("older than 8 days", now.AddDays(-9)), new("yesterday", now.AddDays(-1)),
+            new("two days ago", now.AddDays(-2)), new("yesterday", now.AddDays(-4))], "latest");
+        Assert.Equal(new[] { "latest", "yesterday", "two days ago", "older than 8 days" }, store.LoadHistory().Select(h => h.Text));
+        Assert.Equal(new[] { "latest", "yesterday" }, store.PruneHistory(new(8, 2)).Select(h => h.Text));
+        Assert.Equal(new[] { "latest", "yesterday" }, store.LoadHistory().Select(h => h.Text));
+        Assert.Single(store.LoadHistory(new(365, 1)));
+        Assert.Throws<ArgumentException>(() => store.LoadHistory(new(0, 1)));
+    }
+
+    [Fact]
     public void EverythingCsvImportSkipsDuplicatesAndIncompatibleRowsWithoutMutatingSource()
     {
         using var box = new Sandbox();

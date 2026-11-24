@@ -95,7 +95,10 @@ public sealed class SettingsStore(string profileDirectory)
             folders.Add(section is null ? new(paths[i]) : new(paths[i], Number(section, "max_depth", 0),
                 Flag(section, "monitor", true), Number(section, "rescan_minutes", 0), ReadFilters(section, csvFolders: false)));
         }
-        return new(folders, ReadFilters(top, csvFolders: false), ReadSearch(top), Number(top, "result_limit", 200));
+        return new(folders, ReadFilters(top, csvFolders: false), ReadSearch(top), Number(top, "result_limit", 200))
+        {
+            Desktop = ini.TryGetValue("Desktop", out var desktop) ? ReadDesktop(desktop) : null
+        };
     }
 
     private static string Serialize(ScopeSettings settings)
@@ -118,7 +121,47 @@ public sealed class SettingsStore(string profileDirectory)
             b.AppendLine(FormattableString.Invariant($"rescan_minutes={folder.RescanMinutes}"));
             AppendFilters(b, folder.Filters ?? new());
         }
+        if (settings.Desktop is { } desktop) AppendDesktop(b, desktop);
         return b.ToString();
+    }
+
+    private static DesktopSettings ReadDesktop(Dictionary<string, string> map)
+    {
+        if (!Enum.TryParse<DisplayTheme>(Get(map, "theme", nameof(DisplayTheme.System)), ignoreCase: true, out var theme))
+            throw new FormatException("INI 设置 theme 必须是 System、Light 或 Dark。");
+        var defaults = ShortcutSettings.Default;
+        return new()
+        {
+            Theme = theme, CompactRows = Flag(map, "compact_rows", true), AlwaysOnTop = Flag(map, "always_on_top"),
+            ShowMetadata = Flag(map, "show_metadata"), ShowTrayIcon = Flag(map, "show_tray_icon"),
+            CloseToTray = Flag(map, "close_to_tray"),
+            LiveSearch = Flag(map, "live_search", true), RecordHistory = Flag(map, "record_history"),
+            History = new(Number(map, "history_days", HistoryPolicy.Default.Days), Number(map, "history_limit", HistoryPolicy.Default.Limit)),
+            Shortcuts = new(Get(map, "hotkey_show_window", defaults.ShowWindow), Get(map, "key_focus_search", defaults.FocusSearch),
+                Get(map, "key_options", defaults.Options), Get(map, "key_advanced_search", defaults.AdvancedSearch),
+                Get(map, "key_history", defaults.History), Get(map, "key_refresh", defaults.Refresh))
+        };
+    }
+
+    private static void AppendDesktop(StringBuilder b, DesktopSettings desktop)
+    {
+        b.AppendLine().AppendLine("[Desktop]");
+        b.Append("theme=").AppendLine(desktop.Theme.ToString());
+        Add(b, "compact_rows", desktop.CompactRows);
+        Add(b, "always_on_top", desktop.AlwaysOnTop);
+        Add(b, "show_metadata", desktop.ShowMetadata);
+        Add(b, "show_tray_icon", desktop.ShowTrayIcon);
+        Add(b, "close_to_tray", desktop.CloseToTray);
+        Add(b, "live_search", desktop.LiveSearch);
+        Add(b, "record_history", desktop.RecordHistory);
+        b.AppendLine(FormattableString.Invariant($"history_days={desktop.History.Days}"));
+        b.AppendLine(FormattableString.Invariant($"history_limit={desktop.History.Limit}"));
+        b.Append("hotkey_show_window=").AppendLine(desktop.Shortcuts.ShowWindow.Trim());
+        b.Append("key_focus_search=").AppendLine(desktop.Shortcuts.FocusSearch.Trim());
+        b.Append("key_options=").AppendLine(desktop.Shortcuts.Options.Trim());
+        b.Append("key_advanced_search=").AppendLine(desktop.Shortcuts.AdvancedSearch.Trim());
+        b.Append("key_history=").AppendLine(desktop.Shortcuts.History.Trim());
+        b.Append("key_refresh=").AppendLine(desktop.Shortcuts.Refresh.Trim());
     }
 
     private static Dictionary<string, Dictionary<string, string>> ReadIni(string path)

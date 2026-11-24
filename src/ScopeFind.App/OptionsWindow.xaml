@@ -1,98 +1,267 @@
 <Window x:Class="ScopeFind.App.OptionsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Style="{StaticResource DesktopWindow}" Title="ScopeFind 选项" Width="780" Height="500"
-        MinWidth="670" MinHeight="455" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-    <DockPanel Margin="10">
-        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Width="85" Height="27" Content="确定" Click="SaveClick" IsDefault="True" />
-                <Button Width="85" Height="27" Margin="6,0,0,0" Content="取消" IsCancel="True" />
+        Style="{StaticResource DesktopWindow}" Title="ScopeFind 选项" Width="880" Height="655"
+        MinWidth="740" MinHeight="510" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Window.Resources>
+        <Style x:Key="NavItem" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="Foreground" Value="{DynamicResource SfText}" />
+            <Setter Property="Template">
+                <Setter.Value><ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Fill" Background="Transparent" CornerRadius="5" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Fill" Property="Background" Value="{DynamicResource SfHover}" /></Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SfAccentWash}" />
+                            <Setter Property="Foreground" Value="{DynamicResource SfAccentOnWash}" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate></Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="NavGroup" TargetType="TextBlock" BasedOn="{StaticResource SfMutedText}">
+            <Setter Property="FontSize" Value="11" /><Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="Label">
+            <Setter Property="Padding" Value="0,0,0,4" /><Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource SfText}" />
+        </Style>
+        <Style x:Key="PageSection" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" /><Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style x:Key="Field" TargetType="Border" BasedOn="{StaticResource SfPanel}">
+            <Setter Property="Background" Value="{DynamicResource SfSubtle}" /><Setter Property="Padding" Value="13,11" />
+            <Setter Property="Margin" Value="0,0,0,11" />
+        </Style>
+    </Window.Resources>
+    <Grid Margin="16,15,16,12">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <DockPanel Margin="1,0,1,13">
+            <Border DockPanel.Dock="Right" VerticalAlignment="Center" Background="{DynamicResource SfAccentWash}" CornerRadius="4" Padding="8,3">
+                <TextBlock Text="本机配置" Foreground="{DynamicResource SfAccentOnWash}" FontSize="12" />
+            </Border>
+            <StackPanel>
+                <TextBlock Text="ScopeFind 设置" FontSize="23" FontWeight="SemiBold" />
+                <TextBlock Text="配置窗口行为、搜索方式和索引范围" Style="{StaticResource SfMutedText}" Margin="0,3,0,0" />
             </StackPanel>
-            <Button Content="导入 Everything.ini…" Padding="9,0" Height="27" HorizontalAlignment="Left" Click="ImportClick"
-                    ToolTip="只读导入选定的文件；不会启用全卷索引" />
         </DockPanel>
-        <TabControl>
-            <TabItem Header="索引 · 文件夹">
-                <Grid Margin="10">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="3*" /></Grid.ColumnDefinitions>
-                    <DockPanel Margin="0,0,10,0">
-                        <TextBlock DockPanel.Dock="Top" Text="已添加的索引根目录" Margin="0,0,0,5" FontWeight="SemiBold" />
-                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
-                            <Button Content="浏览…" Padding="7,3" Click="BrowseClick" Margin="0,0,5,0" />
-                            <Button Content="手动添加" Padding="7,3" Click="AddClick" Margin="0,0,5,0" />
-                            <Button x:Name="RemoveButton" Content="移除" Padding="7,3" Click="RemoveClick" />
-                        </WrapPanel>
-                        <ListBox x:Name="RootsList" DisplayMemberPath="Path" SelectionChanged="FolderSelectionChanged"
-                                 AutomationProperties.Name="索引根目录列表" ScrollViewer.HorizontalScrollBarVisibility="Auto" />
-                    </DockPanel>
-                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-                        <StackPanel x:Name="Editor" DataContext="{Binding SelectedItem, ElementName=RootsList}">
-                            <TextBlock Text="目录路径（本机或 UNC）" FontWeight="SemiBold" />
-                            <TextBox x:Name="RootPathBox" Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,8"
-                                     AutomationProperties.Name="目录路径" />
-                            <WrapPanel Margin="0,0,0,8" VerticalAlignment="Center">
-                                <TextBlock Text="最大深度" VerticalAlignment="Center" />
-                                <TextBox Width="45" Margin="5,0" Text="{Binding Depth, UpdateSourceTrigger=PropertyChanged}"
-                                         AutomationProperties.Name="最大深度" />
-                                <TextBlock Text="0=不限，1=只收录直接子项" VerticalAlignment="Center" />
-                            </WrapPanel>
-                            <WrapPanel Margin="0,0,0,8" VerticalAlignment="Center">
-                                <CheckBox Content="监视变更" IsChecked="{Binding Monitor}" Margin="0,0,14,0" VerticalAlignment="Center" />
-                                <TextBlock Text="校准间隔(分钟)" VerticalAlignment="Center" />
-                                <TextBox Width="45" Margin="5,0" Text="{Binding Interval, UpdateSourceTrigger=PropertyChanged}"
-                                         AutomationProperties.Name="校准间隔分钟" />
-                                <TextBlock Text="0=不定时校准" VerticalAlignment="Center" />
-                            </WrapPanel>
-                            <Separator Margin="0,0,0,7" />
-                            <TextBlock Text="此根目录的额外规则（多项用分号，支持 regex:）" FontWeight="SemiBold" />
-                            <TextBlock Text="排除目录" Margin="0,6,0,2" />
-                            <TextBox Text="{Binding ExcludeFolders, UpdateSourceTrigger=PropertyChanged}"
-                                     AutomationProperties.Name="此根排除目录" ToolTip="如 .git;node_modules;out\cache；regex: 按目录绝对路径匹配" />
-                            <TextBlock Text="仅包含文件" Margin="0,6,0,2" />
-                            <TextBox Text="{Binding IncludeFiles, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="此根仅包含文件" />
-                            <TextBlock Text="排除文件" Margin="0,6,0,2" />
-                            <TextBox Text="{Binding ExcludeFiles, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="此根排除文件" />
-                            <WrapPanel Margin="0,8,0,0">
-                                <CheckBox Content="排除隐藏项" IsChecked="{Binding Hidden}" Margin="0,0,12,0" />
-                                <CheckBox Content="排除系统项" IsChecked="{Binding SystemItems}" />
-                            </WrapPanel>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="166" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource SfPanel}" Background="{DynamicResource SfSubtle}" Padding="7,6">
+                <ListBox x:Name="Navigation" Style="{DynamicResource {x:Type ListBox}}" Background="Transparent" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource NavItem}"
+                         AutomationProperties.Name="选项类别" SelectionChanged="NavigationChanged">
+                    <ListBoxItem IsEnabled="False" Focusable="False" IsHitTestVisible="False"><TextBlock Text="常规" Style="{StaticResource NavGroup}" /></ListBoxItem>
+                    <ListBoxItem Tag="Appearance"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7F4;" Width="22" Style="{StaticResource SfGlyph}" /><TextBlock Text="界面" /></StackPanel></ListBoxItem>
+                    <ListBoxItem Tag="Search"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE721;" Width="22" Style="{StaticResource SfGlyph}" /><TextBlock Text="搜索与结果" /></StackPanel></ListBoxItem>
+                    <ListBoxItem Tag="Shortcuts"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE765;" Width="22" Style="{StaticResource SfGlyph}" /><TextBlock Text="快捷键" /></StackPanel></ListBoxItem>
+                    <ListBoxItem Tag="History"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE81C;" Width="22" Style="{StaticResource SfGlyph}" /><TextBlock Text="搜索历史" /></StackPanel></ListBoxItem>
+                    <ListBoxItem IsEnabled="False" Focusable="False" IsHitTestVisible="False" Margin="0,8,0,1"><TextBlock Text="索引" Style="{StaticResource NavGroup}" /></ListBoxItem>
+                    <ListBoxItem Tag="Index"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D9;" Width="22" Style="{StaticResource SfGlyph}" /><TextBlock Text="索引状态" /></StackPanel></ListBoxItem>
+                    <ListBoxItem Tag="Folders"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8B7;" Width="22" Style="{StaticResource SfGlyph}" /><TextBlock Text="索引目录" /></StackPanel></ListBoxItem>
+                    <ListBoxItem Tag="Exclusions"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE71C;" Width="22" Style="{StaticResource SfGlyph}" /><TextBlock Text="全局排除" /></StackPanel></ListBoxItem>
+                </ListBox>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource SfPanel}" ClipToBounds="True">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource SfStroke}" BorderThickness="0,0,0,1" Padding="16,12">
+                        <StackPanel>
+                            <TextBlock x:Name="PageTitle" FontSize="19" FontWeight="SemiBold" />
+                            <TextBlock x:Name="PageDescription" Style="{StaticResource SfMutedText}" Margin="0,4,0,0" />
                         </StackPanel>
+                    </Border>
+                    <ScrollViewer x:Name="PageContent" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <Grid Margin="16,13,16,8">
+                            <StackPanel x:Name="AppearancePage" Visibility="Collapsed">
+                                <Border Style="{StaticResource Field}"><StackPanel>
+                                    <TextBlock Text="外观" Style="{StaticResource PageSection}" />
+                                    <DockPanel Margin="0,0,0,9">
+                                        <ComboBox x:Name="ThemeBox" Width="132" DockPanel.Dock="Right" AutomationProperties.Name="界面主题">
+                                            <ComboBoxItem Content="跟随系统" /><ComboBoxItem Content="浅色" /><ComboBoxItem Content="深色" />
+                                        </ComboBox>
+                                        <TextBlock Text="界面主题" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <CheckBox x:Name="CompactToggle" Content="使用紧凑的结果行高" Style="{DynamicResource SfOptionCheck}" />
+                                    <CheckBox x:Name="MetadataToggle" Content="显示创建时间和类型列" Style="{DynamicResource SfOptionCheck}" Margin="0" />
+                                </StackPanel></Border>
+                                <Border Style="{StaticResource Field}"><StackPanel>
+                                    <TextBlock Text="窗口与通知区域" Style="{StaticResource PageSection}" />
+                                    <CheckBox x:Name="TopToggle" Content="主窗口总在最前" Style="{DynamicResource SfOptionCheck}" />
+                                    <CheckBox x:Name="TrayToggle" Content="主窗口打开时也显示托盘图标" Style="{DynamicResource SfOptionCheck}" />
+                                    <CheckBox x:Name="CloseToTrayToggle" Content="关闭主窗口后在后台运行" Style="{DynamicResource SfOptionCheck}" Margin="0" />
+                                    <TextBlock Text="后台继续更新索引，并保留托盘图标。双击图标恢复窗口；从托盘菜单或「文件 → 退出」结束应用。"
+                                               Style="{StaticResource SfMutedText}" Margin="0,6,0,0" />
+                                </StackPanel></Border>
+                            </StackPanel>
+                            <StackPanel x:Name="SearchPage" Visibility="Collapsed">
+                                <Border Style="{StaticResource Field}"><StackPanel>
+                                    <TextBlock Text="查询与分页" Style="{StaticResource PageSection}" />
+                                    <CheckBox x:Name="LiveToggle" Content="边输入边搜索" Style="{DynamicResource SfOptionCheck}" />
+                                    <TextBlock Text="关闭后，按 Enter 或点“搜索”才提交新关键词。" Style="{StaticResource SfMutedText}" Margin="0,0,0,10" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <Label Content="每页结果数" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Target="{Binding ElementName=LimitBox}" Padding="0,0,10,0" />
+                                        <TextBox x:Name="LimitBox" Width="70" MaxLength="4" VerticalContentAlignment="Center" />
+                                        <TextBlock Text="1–5000" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SfMuted}" />
+                                    </StackPanel>
+                                </StackPanel></Border>
+                                <Border Style="{StaticResource Field}"><StackPanel>
+                                    <TextBlock Text="默认匹配规则" Style="{StaticResource PageSection}" />
+                                    <WrapPanel>
+                                        <CheckBox x:Name="MatchCaseToggle" Content="匹配大小写" Style="{DynamicResource SfOptionCheck}" Margin="0,0,20,8" />
+                                        <CheckBox x:Name="MatchPathToggle" Content="匹配完整路径" Style="{DynamicResource SfOptionCheck}" Margin="0,0,20,8" />
+                                        <CheckBox x:Name="WholeWordToggle" Content="匹配完整单词" Style="{DynamicResource SfOptionCheck}" />
+                                    </WrapPanel>
+                                    <CheckBox x:Name="RegexToggle" Content="启用正则表达式" Style="{DynamicResource SfOptionCheck}" />
+                                    <CheckBox x:Name="PrecedenceToggle" Content="与（空格）的优先级高于或（|）" Style="{DynamicResource SfOptionCheck}" Margin="0" />
+                                    <TextBlock Text="默认采用 Everything 风格：先处理或（|），再处理并列的条件。可用 &lt; &gt; 显式分组。" Style="{StaticResource SfMutedText}" Margin="0,7,0,0" />
+                                </StackPanel></Border>
+                            </StackPanel>
+                            <StackPanel x:Name="ShortcutsPage" Visibility="Collapsed">
+                                <Border Style="{StaticResource Field}"><StackPanel>
+                                    <TextBlock Text="全局快捷键" Style="{StaticResource PageSection}" />
+                                    <DockPanel><TextBox x:Name="GlobalKeyBox" DockPanel.Dock="Right" Width="132" MaxLength="64" VerticalContentAlignment="Center" />
+                                        <Label Content="唤起主窗口" Target="{Binding ElementName=GlobalKeyBox}" Padding="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" />
+                                    </DockPanel>
+                                    <TextBlock Text="窗口未激活时也有效；默认不注册。Windows 会检查是否已被占用。" Style="{StaticResource SfMutedText}" Margin="0,7,0,0" />
+                                </StackPanel></Border>
+                                <Border Style="{StaticResource Field}"><StackPanel>
+                                    <TextBlock Text="窗口内快捷键" Style="{StaticResource PageSection}" />
+                                    <DockPanel Margin="0,0,0,5"><TextBox x:Name="FocusKeyBox" DockPanel.Dock="Right" Width="132" MaxLength="64" VerticalContentAlignment="Center" /><Label Content="聚焦搜索框" Target="{Binding ElementName=FocusKeyBox}" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" Padding="0" /></DockPanel>
+                                    <DockPanel Margin="0,0,0,5"><TextBox x:Name="OptionsKeyBox" DockPanel.Dock="Right" Width="132" MaxLength="64" VerticalContentAlignment="Center" /><Label Content="打开选项" Target="{Binding ElementName=OptionsKeyBox}" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" Padding="0" /></DockPanel>
+                                    <DockPanel Margin="0,0,0,5"><TextBox x:Name="AdvancedKeyBox" DockPanel.Dock="Right" Width="132" MaxLength="64" VerticalContentAlignment="Center" /><Label Content="高级搜索" Target="{Binding ElementName=AdvancedKeyBox}" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" Padding="0" /></DockPanel>
+                                    <DockPanel Margin="0,0,0,5"><TextBox x:Name="HistoryKeyBox" DockPanel.Dock="Right" Width="132" MaxLength="64" VerticalContentAlignment="Center" /><Label Content="查看搜索历史" Target="{Binding ElementName=HistoryKeyBox}" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" Padding="0" /></DockPanel>
+                                    <DockPanel><TextBox x:Name="RefreshKeyBox" DockPanel.Dock="Right" Width="132" MaxLength="64" VerticalContentAlignment="Center" /><Label Content="校准索引" Target="{Binding ElementName=RefreshKeyBox}" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" Padding="0" /></DockPanel>
+                                </StackPanel></Border>
+                                <TextBlock Text="输入 Ctrl+Alt+Space、Ctrl+F 或 F5 等组合；留空表示禁用。Enter、Esc、翻页和标准编辑命令不在此修改。" Style="{StaticResource SfMutedText}" />
+                            </StackPanel>
+                            <StackPanel x:Name="HistoryPage" Visibility="Collapsed">
+                                <Border Style="{StaticResource Field}"><StackPanel>
+                                    <TextBlock Text="搜索记录" Style="{StaticResource PageSection}" />
+                                    <CheckBox x:Name="HistoryToggle" Content="在本机保存已确认的搜索" Style="{DynamicResource SfOptionCheck}" />
+                                    <TextBlock Text="记录通过 Enter、搜索按钮或打开结果确认的查询，不会记录每次打字。关闭此选项不会自动删除既有历史。" Style="{StaticResource SfMutedText}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                        <Label Target="{Binding ElementName=DaysBox}" Content="保留天数" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Padding="0,0,9,0" />
+                                        <TextBox x:Name="DaysBox" Width="64" MaxLength="4" VerticalContentAlignment="Center" />
+                                        <Label Target="{Binding ElementName=HistoryLimitBox}" Content="最多条数" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Padding="18,0,9,0" />
+                                        <TextBox x:Name="HistoryLimitBox" Width="64" MaxLength="3" VerticalContentAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Margin="0,7,0,0" Text="1–3650 天 / 1–250 条。应用保留规则时会清理超限记录。" Style="{StaticResource SfMutedText}" />
+                                </StackPanel></Border>
+                                <Border Style="{StaticResource Field}"><StackPanel>
+                                    <TextBlock Text="隐私管理" Style="{StaticResource PageSection}" />
+                                    <TextBlock Text="清空后无法恢复，不影响书签、过滤器和索引。此操作立即生效。" Style="{StaticResource SfMutedText}" />
+                                    <Button Content="清空搜索历史…" Click="ClearHistoryClick" HorizontalAlignment="Left" Padding="10,2" Margin="0,9,0,0" />
+                                </StackPanel></Border>
+                            </StackPanel>
+                            <StackPanel x:Name="IndexPage" Visibility="Collapsed">
+                                <Border Style="{StaticResource Field}"><StackPanel>
+                                    <Label Content="索引数据库位置" Target="{Binding ElementName=DatabaseBox}" Style="{StaticResource FieldLabel}" />
+                                    <TextBox x:Name="DatabaseBox" IsReadOnly="True" VerticalContentAlignment="Center" />
+                                    <TextBlock x:Name="IndexSummary" Style="{StaticResource SfMutedText}" Margin="0,9,0,6" />
+                                    <DataGrid x:Name="IndexRows" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
+                                              Height="145" HeadersVisibility="Column" GridLinesVisibility="None" RowHeight="25" AutomationProperties.Name="实时索引目录状态">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="目录" Binding="{Binding Path}" Width="2*" MinWidth="118" ElementStyle="{StaticResource SfCellText}" />
+                                            <DataGridTextColumn Header="状态" Binding="{Binding State}" Width="119" ElementStyle="{StaticResource SfCellText}" />
+                                            <DataGridTextColumn Header="详情" Binding="{Binding Detail}" Width="*" MinWidth="82" ElementStyle="{StaticResource SfCellText}" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </StackPanel></Border>
+                                <Border Style="{StaticResource Field}"><StackPanel>
+                                    <TextBlock Text="索引维护" Style="{StaticResource PageSection}" />
+                                    <TextBlock Text="校准更新现有索引；重建清空索引记录并重新扫描。操作基于已应用的目录，不会改动源文件或 EFU 清单。" Style="{StaticResource SfMutedText}" />
+                                    <WrapPanel Margin="0,9,0,0">
+                                        <Button x:Name="ReconcileButton" Content="校准索引" Click="ReconcileClick" Padding="11,2" Margin="0,0,7,0" />
+                                        <Button x:Name="RebuildButton" Content="重建索引…" Click="RebuildClick" Padding="11,2" />
+                                    </WrapPanel>
+                                </StackPanel></Border>
+                            </StackPanel>
+                            <Grid x:Name="FoldersPage" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="3*" /></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <Label Content="已添加的根目录" Target="{Binding ElementName=RootsList}" Style="{StaticResource FieldLabel}" />
+                                    <ListBox x:Name="RootsList" Height="157" SelectionChanged="FolderSelectionChanged" AutomationProperties.Name="索引根目录列表"
+                                             HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                        <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayPath}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis" /></DataTemplate></ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <Button Content="浏览…" Padding="7,2" Click="BrowseClick" Margin="0,0,5,5" />
+                                        <Button Content="手动添加" Padding="7,2" Click="AddClick" Margin="0,0,5,5" />
+                                        <Button x:Name="RemoveButton" Content="移除" Padding="7,2" Click="RemoveClick" Margin="0,0,0,5" />
+                                    </WrapPanel>
+                                    <TextBlock Text="同一路径下单独添加子目录，可使用自己的规则。" Style="{StaticResource SfMutedText}" Margin="0,5,0,0" />
+                                </StackPanel>
+                                <Border Grid.Column="2" Style="{StaticResource Field}">
+                                    <StackPanel x:Name="Editor" DataContext="{Binding SelectedItem, ElementName=RootsList}">
+                                        <Label Content="目录路径（本机或 UNC）" Target="{Binding ElementName=RootPathBox}" Style="{StaticResource FieldLabel}" />
+                                        <TextBox x:Name="RootPathBox" Text="{Binding Path, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}" Margin="0,0,0,9" />
+                                        <CheckBox Content="监视变更" IsChecked="{Binding Monitor, NotifyOnSourceUpdated=True}" Style="{DynamicResource SfOptionCheck}" />
+                                        <Grid Margin="0,1,0,9">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="9" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                            <StackPanel><Label Content="最大深度" Target="{Binding ElementName=DepthBox}" Style="{StaticResource FieldLabel}" />
+                                                <TextBox x:Name="DepthBox" Text="{Binding Depth, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}" MaxLength="4" />
+                                                <TextBlock Text="0 = 不限" Style="{StaticResource SfMutedText}" FontSize="12" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2"><Label Content="校准间隔（分钟）" Target="{Binding ElementName=IntervalBox}" Style="{StaticResource FieldLabel}" />
+                                                <TextBox x:Name="IntervalBox" Text="{Binding Interval, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}" MaxLength="5" />
+                                                <TextBlock Text="0 = 不定时校准" Style="{StaticResource SfMutedText}" FontSize="12" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <Separator Margin="0,0,0,7" />
+                                        <TextBlock Text="当前根目录的规则" Style="{StaticResource PageSection}" />
+                                        <TextBlock Text="多项用分号分隔；支持通配符和 regex:。" Style="{StaticResource SfMutedText}" Margin="0,0,0,8" />
+                                        <Label Content="排除目录" Target="{Binding ElementName=RootExcludeFolders}" Style="{StaticResource FieldLabel}" />
+                                        <TextBox x:Name="RootExcludeFolders" Margin="0,0,0,7" Text="{Binding ExcludeFolders, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}" />
+                                        <Label Content="仅包含文件" Target="{Binding ElementName=RootInclude}" Style="{StaticResource FieldLabel}" />
+                                        <TextBox x:Name="RootInclude" Margin="0,0,0,7" Text="{Binding IncludeFiles, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}" />
+                                        <Label Content="排除文件" Target="{Binding ElementName=RootExcludeFiles}" Style="{StaticResource FieldLabel}" />
+                                        <TextBox x:Name="RootExcludeFiles" Margin="0,0,0,9" Text="{Binding ExcludeFiles, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}" />
+                                        <CheckBox Content="排除隐藏项" IsChecked="{Binding Hidden, NotifyOnSourceUpdated=True}" Style="{DynamicResource SfOptionCheck}" />
+                                        <CheckBox Content="排除系统项" IsChecked="{Binding SystemItems, NotifyOnSourceUpdated=True}" Style="{DynamicResource SfOptionCheck}" Margin="0" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <StackPanel x:Name="ExclusionsPage" Visibility="Collapsed">
+                                <Border Style="{StaticResource Field}"><StackPanel>
+                                    <TextBlock Text="目录和文件规则" Style="{StaticResource PageSection}" />
+                                    <Label Content="排除目录" Target="{Binding ElementName=GlobalFolders}" Style="{StaticResource FieldLabel}" />
+                                    <TextBox x:Name="GlobalFolders" ToolTip="例如 .git;node_modules;build\cache" Margin="0,0,0,9" />
+                                    <Label Content="仅包含文件" Target="{Binding ElementName=GlobalInclude}" Style="{StaticResource FieldLabel}" />
+                                    <TextBox x:Name="GlobalInclude" ToolTip="例如 *.pdf;*.md（留空表示不限制扩展名）" Margin="0,0,0,9" />
+                                    <Label Content="排除文件" Target="{Binding ElementName=GlobalExclude}" Style="{StaticResource FieldLabel}" />
+                                    <TextBox x:Name="GlobalExclude" ToolTip="例如 *.tmp;~$*" />
+                                    <TextBlock Text="用分号分隔多项；目录可用名称或相对路径，regex: 按绝对路径匹配。全局规则和每个根目录规则共同生效。" Style="{StaticResource SfMutedText}" Margin="0,9,0,0" />
+                                </StackPanel></Border>
+                                <Border Style="{StaticResource Field}"><StackPanel>
+                                    <TextBlock Text="文件属性" Style="{StaticResource PageSection}" />
+                                    <CheckBox x:Name="GlobalHidden" Content="排除隐藏文件及目录" Style="{DynamicResource SfOptionCheck}" />
+                                    <CheckBox x:Name="GlobalSystem" Content="排除系统文件及目录" Style="{DynamicResource SfOptionCheck}" Margin="0" />
+                                </StackPanel></Border>
+                            </StackPanel>
+                        </Grid>
                     </ScrollViewer>
-                </Grid>
-            </TabItem>
-            <TabItem Header="索引 · 全局排除">
-                <StackPanel Margin="14">
-                    <TextBlock Text="这些过滤规则应用到所有根目录。每个根的额外规则可以进一步缩小范围。" TextWrapping="Wrap" />
-                    <TextBlock Text="排除这些目录（不进入其子树）" Margin="0,13,0,4" />
-                    <TextBox x:Name="GlobalFolders" AutomationProperties.Name="全局排除目录" />
-                    <TextBlock Text="如 .git;node_modules;build。也可以指定相对路径或绝对路径；用分号分隔。" Margin="0,4,0,0" TextWrapping="Wrap" />
-                    <TextBlock Text="仅包含这些文件（留空表示不限）" Margin="0,12,0,4" />
-                    <TextBox x:Name="GlobalInclude" AutomationProperties.Name="全局仅包含文件" />
-                    <TextBlock Text="排除这些文件" Margin="0,12,0,4" />
-                    <TextBox x:Name="GlobalExclude" AutomationProperties.Name="全局排除文件" />
-                    <TextBlock Text="示例：*.pdf;*.docx 或 *.tmp;desktop.ini。文件规则不影响目录遍历。" Margin="0,4,0,0" TextWrapping="Wrap" />
-                    <WrapPanel Margin="0,14,0,0">
-                        <CheckBox x:Name="GlobalHidden" Content="排除隐藏文件和目录" Margin="0,0,18,0" />
-                        <CheckBox x:Name="GlobalSystem" Content="排除系统文件和目录" />
-                    </WrapPanel>
+                </DockPanel>
+            </Border>
+        </Grid>
+        <Grid Grid.Row="2" Margin="0,9,0,0">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <TextBlock x:Name="Feedback" Margin="1,0,1,7" Style="{StaticResource SfMutedText}" AutomationProperties.LiveSetting="Polite" />
+            <DockPanel Grid.Row="1">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="DefaultButton" MinWidth="100" Content="恢复本页默认" Click="DefaultsClick" Margin="0,0,9,0" />
+                    <Button x:Name="OkButton" MinWidth="76" Content="确定" Click="SaveClick" IsDefault="True" Style="{DynamicResource AccentButtonStyle}" />
+                    <Button x:Name="CancelButton" MinWidth="76" Margin="7,0,0,0" Content="取消" IsCancel="True" />
+                    <Button x:Name="ApplyButton" MinWidth="76" Margin="7,0,0,0" Content="应用" Click="ApplyClick" IsEnabled="False" />
                 </StackPanel>
-            </TabItem>
-            <TabItem Header="搜索">
-                <StackPanel Margin="14">
-                    <CheckBox x:Name="MatchCaseToggle" Content="区分大小写" Margin="0,0,0,9" />
-                    <CheckBox x:Name="MatchPathToggle" Content="默认匹配完整路径" Margin="0,0,0,9" />
-                    <CheckBox x:Name="WholeWordToggle" Content="匹配完整单词" Margin="0,0,0,9" />
-                    <CheckBox x:Name="RegexToggle" Content="启用正则表达式模式（整个查询框）" Margin="0,0,0,9" />
-                    <CheckBox x:Name="PrecedenceToggle" Content="与 (AND) 优先于或 (OR)；默认或优先" Margin="0,0,0,12" />
-                    <WrapPanel>
-                        <TextBlock Text="结果数上限（1–5000）" VerticalAlignment="Center" />
-                        <TextBox x:Name="LimitBox" Width="70" Margin="8,0,0,0" AutomationProperties.Name="结果数上限" />
-                    </WrapPanel>
-                    <TextBlock Text="此限制只影响显示，不限制索引。文件更多时请用目录或扩展名进一步缩小范围。"
-                               Margin="0,7,0,0" TextWrapping="Wrap" />
-                </StackPanel>
-            </TabItem>
-        </TabControl>
-    </DockPanel>
+                <Button x:Name="ImportButton" Content="导入 Everything.ini…" Padding="9,2" HorizontalAlignment="Left" Click="ImportClick"
+                        ToolTip="只读导入目录、过滤规则和匹配选项，不启用全卷索引" />
+            </DockPanel>
+        </Grid>
+    </Grid>
 </Window>

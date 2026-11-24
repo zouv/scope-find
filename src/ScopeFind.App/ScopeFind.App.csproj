@@ -6,8 +6,12 @@
     <RootNamespace>ScopeFind.App</RootNamespace>
     <AssemblyName>ScopeFind</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\docs\icons\scope-find.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Only the Windows notification icon uses Forms; WPF and the manifest own startup and DPI. -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <ProjectReference Include="..\ScopeFind.Core\ScopeFind.Core.csproj" />
+    <Resource Include="$(ApplicationIcon)" Link="Assets\ScopeFind.ico" />
   </ItemGroup>
 </Project>

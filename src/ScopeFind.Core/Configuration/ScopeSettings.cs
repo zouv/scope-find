@@ -20,10 +20,14 @@ public sealed record ScopeSettings(IReadOnlyList<FolderSettings> Folders, IndexF
 {
     public static ScopeSettings Empty { get; } = new(Array.Empty<FolderSettings>(), new(), new());
 
+    // A missing [Desktop] section leaves legacy preset display/history preferences eligible for migration.
+    public DesktopSettings? Desktop { get; init; }
+
     public ScopeSettings Normalize()
     {
         if (Folders.Count > 128) throw new ArgumentException("最多可配置 128 个索引目录。");
         if (ResultLimit is < 1 or > 5_000) throw new ArgumentException("结果上限必须在 1–5000 之间。");
+        Desktop?.Validate();
         ValidateFilters(Filters);
         var paths = new HashSet<string>(PathRules.Comparer);
         var folders = new List<FolderSettings>(Folders.Count);

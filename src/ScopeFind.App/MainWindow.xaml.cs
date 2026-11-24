@@ -22,6 +22,8 @@ public partial class MainWindow : Window
     private readonly IndexEngine engine;
     private readonly DispatcherTimer debounce;
     private ScopeSettings settings = ScopeSettings.Empty;
+    private readonly ShellIcons icons = new();
+    private string activeSearchText = "";
     private SearchPreferences preferences = SearchPreferences.Empty;
     private SearchOptions options = new();
     private IReadOnlyList<HistoryItem> history = [];
@@ -35,6 +37,8 @@ public partial class MainWindow : Window
     private bool ready;
     private bool closing;
     private bool closeAllowed;
+    private bool parked;
+    private bool desktopServicesStopped;
     private bool saving;
     private bool composing;
     private bool queuedRefresh;
@@ -48,7 +52,9 @@ public partial class MainWindow : Window
         this.store = store;
         preferenceStore = new(store.ProfileDirectory);
         pendingLaunch = initial;
+        Appearance.Apply(DisplayTheme.System);
         InitializeComponent();
+        desktopIntegration = new(this, ActivateForSearch, () => RequestExit());
         NameColumn.SortDirection = ListSortDirection.Ascending;
         debounce = new(DispatcherPriority.Background, Dispatcher) { Interval = TimeSpan.FromMilliseconds(95) };
         debounce.Tick += (_, _) => { debounce.Stop(); _ = RunSearchAsync(); };
@@ -64,25 +70,38 @@ public partial class MainWindow : Window
         string? warning = null;
         try
         {
-            var view = Task.Run(() =>
-            {
-                var pref = preferenceStore.Load();
-                return (pref, pref.RecordHistory ? preferenceStore.LoadHistory() : Array.Empty<HistoryItem>());
-            });
+            var view = Task.Run(preferenceStore.Load);
             try
             {
                 settings = await Task.Run(store.Load);
                 if (closing) return;
                 options = settings.Search;
+                activeSearchText = SearchBox.Text;
                 await engine.ApplyAsync(settings);
                 ready = true;
             }
             catch (Exception ex)
             { warning = "无法加载或应用索引设置。已保留原配置，请在选项中检查。\n" + ex.Message; }
             finally { loadedConfig = true; }
-            try { (preferences, history) = await view; }
-            catch (Exception ex) { warning = (warning is null ? "" : warning + "\n\n") + "读取搜索预设或历史失败：" + ex.Message; }
+            try { preferences = await view; }
+            catch (Exception ex) { AddWarning("读取书签或过滤器失败：" + ex.Message); }
             if (closing) return;
+            desktop = settings.Desktop ?? DesktopSettings.FromLegacy(preferences);
+            // Preserve the 0.1.0 profile on disk until the user changes a setting.
+            settings = settings with { Desktop = desktop };
+            try { shortcuts = DesktopShortcuts.Build(desktop.Shortcuts); }
+            catch (ArgumentException ex) { AddWarning("快捷键配置无效；暂使用默认按键：" + ex.Message); }
+            try { using var hotkey = desktopIntegration.PrepareHotkey(shortcuts.Global); hotkey.Commit(); }
+            catch (InvalidOperationException ex) { AddWarning(ex.Message); }
+            AddWarning(ApplyDesktopVisuals());
+            WatchSystemTheme();
+            if (desktop.RecordHistory)
+            {
+                try { history = await Task.Run(() => preferenceStore.PruneHistory(desktop.History)); }
+                catch (Exception ex) { AddWarning("读取搜索历史失败：" + ex.Message); }
+            }
+            if (closing) return;
+            activeSearchText = SearchBox.Text;
             initialized = true;
             RebuildChoices();
             SetMenus();
@@ -91,6 +110,11 @@ public partial class MainWindow : Window
             if (closing) return;
             if (lastRequest is null && currentSearch is null) QueueSearch(immediate: true);
             if (warning is not null) Warn(warning);
+
+            void AddWarning(string? message)
+            {
+                if (message is not null) warning = warning is null ? message : warning + "\n\n" + message;
+            }
         }
         catch (Exception ex) { if (!closing) Warn("无法启动：" + ex.Message); }
     }
@@ -98,8 +122,7 @@ public partial class MainWindow : Window
     internal void Receive(LaunchSearch request)
     {
         if (closing) return;
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        _ = Activate();
+        ActivateForSearch();
         // A plain wake does not discard a search that arrived while starting or importing.
         if (pendingLaunch is null || request.Text is not null || request.Filter is not null || request.FileList is not null ||
             request.Filename is not null || request.Directory is not null || request.Options != new SearchOverrides()) pendingLaunch = request;
@@ -108,7 +131,7 @@ public partial class MainWindow : Window
 
     private async Task ApplyPendingLaunchAsync()
     {
-        if (!initialized || closing || saving || fileOperation is not null || pendingLaunch is not { } launch) return;
+        if (!initialized || closing || saving || settingsDialog is not null || fileOperation is not null || pendingLaunch is not { } launch) return;
         pendingLaunch = null;
         try
         {
@@ -128,8 +151,9 @@ public partial class MainWindow : Window
         if (Dispatcher.HasShutdownStarted) return;
         _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
         {
-            if (closing) return;
+            if (closing || parked) return;
             RenderStatus(status);
+            settingsDialog?.SetIndexStatus(status);
             if (snapshot is null && status.RowsChanged && !saving) QueueSearch(invalidate: false);
         });
     }
@@ -160,19 +184,19 @@ public partial class MainWindow : Window
 
     private static string StatusDetails(IndexStatus status) => status.Error ?? (status.Folders.Count == 0 ? "尚未添加索引目录。" :
         string.Join("\n", status.Folders.Select(f => $"{f.Path}  ·  {f.Detail ?? StageName(f.Stage)}")));
-    private static string StageName(IndexStage stage) => stage switch
+    internal static string StageName(IndexStage stage) => stage switch
     {
         IndexStage.Waiting => "等待校准", IndexStage.Scanning => "校准中", IndexStage.Ready => "已索引 / 监听中",
         IndexStage.Stale => "待校准", IndexStage.Unavailable => "不可访问", _ => "未监听"
     };
 
-    private SearchRequest CurrentRequest() => new(SearchBox.Text, options, settings.ResultLimit, sort, descending,
+    private SearchRequest CurrentRequest() => new(activeSearchText, options, settings.ResultLimit, sort, descending,
         (FilterBox.SelectedItem as SearchChoice)?.Category ?? SearchCategory.All, offset,
         (FilterBox.SelectedItem as SearchChoice)?.Filter, macros);
 
     private void QueueSearch(bool immediate = false, bool invalidate = true)
     {
-        if (!initialized || !(ready || snapshot is not null) || closing || saving || composing) return;
+        if (!initialized || !(ready || snapshot is not null) || closing || parked || saving || composing) return;
         if (!invalidate && currentSearch is not null) { queuedRefresh = true; return; }
         if (!invalidate && debounce.IsEnabled) return;
         if (invalidate)
@@ -211,7 +235,7 @@ public partial class MainWindow : Window
                 return;
             }
             var selected = (ResultsGrid.SelectedItem as DisplayRow)?.Entry.FullPath;
-            var items = page.Entries.Select(e => new DisplayRow(e)).ToArray();
+            var items = page.Entries.Select(e => new DisplayRow(e, icons)).ToArray();
             ResultsGrid.ItemsSource = items;
             if (selected is not null)
                 ResultsGrid.SelectedItem = items.FirstOrDefault(i => i.Entry.FullPath.Equals(selected, StringComparison.OrdinalIgnoreCase));
@@ -231,6 +255,7 @@ public partial class MainWindow : Window
             if (closing || cancel.IsCancellationRequested) return;
             ClearResults();
             pendingHistory = null;
+            UpdateWelcome();
             SetResult(ex is QuerySyntaxException ? ex.Message : "无法完成搜索", ex.Message);
         }
         finally
@@ -246,6 +271,7 @@ public partial class MainWindow : Window
     private void ClearResults()
     {
         lastRequest = null;
+        EmptyResults.Visibility = Visibility.Collapsed;
         ResultsGrid.ItemsSource = null;
         PrevButton.IsEnabled = NextButton.IsEnabled = false;
     }
@@ -261,61 +287,6 @@ public partial class MainWindow : Window
         QueueSearch(immediate: true);
     }
 
-    private async void OptionsClick(object sender, RoutedEventArgs e)
-    {
-        if (saving || closing || !loadedConfig || !initialized || fileOperation is not null) return;
-        var dialog = new OptionsWindow(settings) { Owner = this };
-        if (dialog.ShowDialog() != true) return;
-        await SaveAsync(dialog.Result!, applyIndex: true);
-        SearchBox.Focus();
-    }
-
-    private async void SearchOptionsClick(object sender, RoutedEventArgs e)
-    {
-        if (saving || !initialized || closing) { SetMenus(); return; }
-        var flags = options with { MatchCase = CaseMenu.IsChecked, WholeWord = WordMenu.IsChecked,
-            MatchPath = PathMenu.IsChecked, Regex = RegexMenu.IsChecked };
-        await SaveAsync(settings with { Search = flags }, applyIndex: false);
-    }
-
-    private async Task SaveAsync(ScopeSettings next, bool applyIndex)
-    {
-        saving = true;
-        debounce.Stop();
-        currentSearch?.Cancel();
-        if (applyIndex && snapshot is null)
-        {
-            ClearResults();
-            SetResult("正在应用索引范围…");
-        }
-        var writeCompleted = false;
-        try
-        {
-            await Task.Run(() => store.Save(next));
-            if (closing) return;
-            writeCompleted = true;
-            settings = next;
-            options = next.Search;
-            if (applyIndex) { await engine.ApplyAsync(next); ready = true; }
-        }
-        catch (Exception ex)
-        {
-            if (applyIndex && writeCompleted) { ready = false; SetResult("索引范围尚未应用，请重试或重启"); }
-            if (!closing) Warn("无法应用设置：" + ex.Message);
-        }
-        finally
-        {
-            saving = false;
-            if (!closing)
-            {
-                SetMenus();
-                RenderStatus(engine.Status);
-                ResetPage();
-                _ = ApplyPendingLaunchAsync();
-            }
-        }
-    }
-
     private void SetMenus()
     {
         CaseMenu.IsChecked = options.MatchCase;
@@ -324,15 +295,34 @@ public partial class MainWindow : Window
         RegexMenu.IsChecked = options.Regex;
         SearchBox.ToolTip = options.Regex ? "正则模式：整个搜索框按 .NET 正则匹配" : "例如：合同 ext:pdf、*.xlsx dm:last7days、!*.tmp";
         foreach (var menu in FiltersMenu.Items.OfType<MenuItem>()) menu.IsChecked = ReferenceEquals(menu.Tag, FilterBox.SelectedItem);
-        TopMenu.IsChecked = Topmost = preferences.AlwaysOnTop;
-        MetadataMenu.IsChecked = preferences.ShowMetadata;
-        CreatedColumn.Visibility = ExtensionColumn.Visibility = preferences.ShowMetadata ? Visibility.Visible : Visibility.Collapsed;
-        RecordHistoryMenu.IsChecked = preferences.RecordHistory;
+        TopMenu.IsChecked = Topmost = desktop.AlwaysOnTop;
+        MetadataMenu.IsChecked = desktop.ShowMetadata;
+        CreatedColumn.Visibility = ExtensionColumn.Visibility = desktop.ShowMetadata ? Visibility.Visible : Visibility.Collapsed;
+        RecordHistoryMenu.IsChecked = desktop.RecordHistory;
+        ResultsGrid.RowHeight = desktop.CompactRows ? 25 : 32;
+        SearchNowButton.Visibility = desktop.LiveSearch ? Visibility.Collapsed : Visibility.Visible;
+        SetShortcutHints();
+        UpdateHistoryControls();
+        UpdateQueryHint();
         UpdateWelcome();
         UpdateSortMark();
     }
 
-    private void UpdateWelcome() => Welcome.Visibility = snapshot is null && settings.Folders.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    private void UpdateWelcome()
+    {
+        var welcome = snapshot is null && settings.Folders.Count == 0;
+        Welcome.Visibility = welcome ? Visibility.Visible : Visibility.Collapsed;
+        EmptyResults.Visibility = !welcome && lastRequest is not null && ResultsGrid.Items.Count == 0 &&
+            (snapshot is not null || engine.Status.Folders.All(f => f.Stage is not (IndexStage.Waiting or IndexStage.Scanning))) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void UpdateQueryHint()
+    {
+        if (!desktop.LiveSearch && !string.Equals(activeSearchText, SearchBox.Text, StringComparison.Ordinal))
+        { QueryHint.Text = "按 Enter 或点击“搜索”以应用输入"; return; }
+        QueryHint.Text = (options.Regex ? "正则表达式" : options.MatchPath ? "匹配完整路径" : "匹配文件名") +
+            (options.MatchCase ? " · 区分大小写" : " · 忽略大小写") + (options.WholeWord && !options.Regex ? " · 全词" : "");
+    }
 
     private void SetQuery(string? text, SearchOptions flags, SearchChoice? filter = null)
     {
@@ -341,7 +331,7 @@ public partial class MainWindow : Window
         {
             options = flags;
             if (filter is not null) FilterBox.SelectedItem = filter;
-            if (text is not null) { SearchBox.Text = text; SearchBox.CaretIndex = text.Length; }
+            if (text is not null) { activeSearchText = SearchBox.Text = text; SearchBox.CaretIndex = text.Length; }
             SetMenus();
         }
         finally { composing = false; }
@@ -349,15 +339,23 @@ public partial class MainWindow : Window
         SearchBox.Focus();
     }
 
-    private async void RefreshClick(object sender, RoutedEventArgs e) => await RefreshAsync();
-    private async Task RefreshAsync()
+    private void SearchTextChanged(object sender, TextChangedEventArgs e)
     {
-        if (!ready || closing || saving) return;
-        try { await engine.RefreshAsync(); }
-        catch (Exception ex) { if (!closing) Warn("无法校准索引：" + ex.Message); }
+        if (!initialized || composing) return;
+        if (desktop.LiveSearch)
+        {
+            activeSearchText = SearchBox.Text;
+            ResetPage(immediate: false);
+        }
+        UpdateQueryHint();
     }
 
-    private void SearchTextChanged(object sender, TextChangedEventArgs e) { if (initialized && !composing) ResetPage(immediate: false); }
+    private void SearchNowClick(object sender, RoutedEventArgs e)
+    {
+        CommitSearch();
+        SearchBox.Focus();
+    }
+
     private void FilterChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!initialized || composing) return;
@@ -386,17 +384,29 @@ public partial class MainWindow : Window
     {
         var modifiers = Keyboard.Modifiers;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if ((key is Key.Escape or Key.Enter or Key.Down or Key.Up or Key.Left or Key.Right) &&
+            (MainMenu.IsKeyboardFocusWithin || MainMenu.Items.OfType<MenuItem>().Any(item => item.IsSubmenuOpen))) return;
+        if (shortcuts.TryGetAction(modifiers, key, out var command))
+        {
+            e.Handled = true;
+            if (e.IsRepeat) return;
+            switch (command)
+            {
+                case DesktopAction.FocusSearch: FocusSearchClick(sender, e); break;
+                case DesktopAction.Options: OptionsClick(sender, e); break;
+                case DesktopAction.AdvancedSearch: AdvancedClick(sender, e); break;
+                case DesktopAction.History: HistoryClick(sender, e); break;
+                case DesktopAction.Refresh: RefreshClick(sender, e); break;
+            }
+            return;
+        }
         Action? action = (modifiers, key) switch
         {
-            (ModifierKeys.Control, Key.F) => () => FocusSearchClick(sender, e),
-            (ModifierKeys.Control, Key.P) => () => OptionsClick(sender, e),
             (ModifierKeys.Control, Key.O) => () => OpenEfuClick(sender, e),
             (ModifierKeys.Control, Key.E) => () => ExportAllClick(sender, e),
             (ModifierKeys.Control, Key.D) => () => AddBookmarkClick(sender, e),
-            (ModifierKeys.Control, Key.H) => () => HistoryClick(sender, e),
             (ModifierKeys.Control | ModifierKeys.Shift, Key.F) => () => ManageFiltersClick(sender, e),
             (ModifierKeys.Control | ModifierKeys.Shift, Key.B) => () => ManageBookmarksClick(sender, e),
-            (ModifierKeys.Control | ModifierKeys.Shift, Key.S) => () => AdvancedClick(sender, e),
             (ModifierKeys.Control, Key.C) when ResultsGrid.IsKeyboardFocusWithin => () => CopyPathClick(sender, e),
             (ModifierKeys.Control | ModifierKeys.Shift, Key.C) when ResultsGrid.IsKeyboardFocusWithin => () => CopyNameClick(sender, e),
             (ModifierKeys.Alt, Key.Down) when SearchBox.IsKeyboardFocusWithin => () => QuickHistoryClick(sender, e),
@@ -405,9 +415,8 @@ public partial class MainWindow : Window
             (ModifierKeys.Control, Key.Enter) when ResultsGrid.IsKeyboardFocusWithin => () => OpenParentClick(sender, e),
             (ModifierKeys.None, Key.Enter) when ResultsGrid.IsKeyboardFocusWithin => () => OpenClick(sender, e),
             (ModifierKeys.None, Key.Enter) when SearchBox.IsKeyboardFocusWithin => CommitSearch,
-            (ModifierKeys.None, Key.F5) => () => _ = RefreshAsync(),
             (ModifierKeys.None, Key.Escape) when fileOperation is not null => () => fileOperation?.Cancel(),
-            (ModifierKeys.None, Key.Escape) when SearchBox.Text.Length != 0 => () => ClearClick(sender, e),
+            (ModifierKeys.None, Key.Escape) when SearchBox.Text.Length != 0 || activeSearchText.Length != 0 => () => ClearClick(sender, e),
             (ModifierKeys.None, Key.Down) when SearchBox.IsKeyboardFocusWithin && lastRequest is not null && ResultsGrid.Items.Count > 0 => SelectFirstRow,
             _ => null
         };
@@ -425,18 +434,16 @@ public partial class MainWindow : Window
         if (ResultsGrid.ItemContainerGenerator.ContainerFromIndex(0) is DataGridRow row) row.Focus();
     }
 
-    private void CloseClick(object sender, RoutedEventArgs e) => Close();
-    private void ClearClick(object sender, RoutedEventArgs e) { SearchBox.Clear(); SearchBox.Focus(); }
+    private void ExitClick(object sender, RoutedEventArgs e) => RequestExit();
+    private void ClearClick(object sender, RoutedEventArgs e) => SetQuery("", options);
     private void FocusSearchClick(object sender, RoutedEventArgs e) { SearchBox.Focus(); SearchBox.SelectAll(); }
-    private void ShowStatusClick(object sender, RoutedEventArgs e) => MessageBox.Show(this, StatusDetails(engine.Status), "实时索引状态", MessageBoxButton.OK);
     private void SyntaxClick(object sender, RoutedEventArgs e) => MessageBox.Show(this,
         "空格=同时满足；|=或；!=排除；< >=分组；双引号=短语；* 和 ? 默认匹配全名。\n\n" +
         "合同 ext:pdf;docx  ｜  <预算|财务> !*.tmp  ｜  size:>1gb  ｜  dm:last7days  ｜  dc:2026-11\n" +
         "parent:\"C:\\Docs\"（直接子项）、under:\"C:\\Docs\"（整棵子树）、file:、folder:、attrib:h、dupe:、sizedupe:。\n" +
         "可用 path:、case:、ww:、wfn:、regex:、startwith:、endwith:、count:。重复名称或大小不代表内容相同。\n\n" +
         "只查索引中的文件名和元数据，不读取正文。", "ScopeFind 搜索语法", MessageBoxButton.OK);
-    private void AboutClick(object sender, RoutedEventArgs e) => MessageBox.Show(this,
-        $"ScopeFind {AppInfo.Version}\n仅索引已选目录。无需 Everything 或管理员权限。", "关于 ScopeFind", MessageBoxButton.OK);
+    private void AboutClick(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
     private void Warn(string message) => MessageBox.Show(this, message, "ScopeFind", MessageBoxButton.OK, MessageBoxImage.Warning);
 
     protected override void OnClosing(CancelEventArgs e)
@@ -444,23 +451,77 @@ public partial class MainWindow : Window
         base.OnClosing(e);
         if (e.Cancel || closeAllowed) return;
         e.Cancel = true;
-        if (!closing) _ = ShutdownWindowAsync();
+        if (closing || !CanCloseWindow()) return;
+        if (desktop.CloseToTray)
+        {
+            if (parked) return;
+            parked = true;
+            if (UpdateTrayIcon() is null && desktopIntegration.CanRestoreFromTray)
+            {
+                debounce.Stop();
+                currentSearch?.Cancel();
+                queuedRefresh = false;
+                // Unwind WM_CLOSE before hiding the HWND; WPF still owns its close state here.
+                _ = Dispatcher.BeginInvoke(() => { if (parked && !closing) Hide(); });
+                return;
+            }
+            parked = false;
+        }
+        _ = RequestExit();
     }
 
-    private async Task ShutdownWindowAsync()
+    // Explicit exit does not go through the user's close-to-tray preference. A modal or
+    // settings write must finish first; the management pipe reports that case as busy.
+    internal bool RequestExit()
     {
+        if (closing) return true;
+        if (!CanCloseWindow()) return false;
         closing = true;
-        await Task.Yield();
+        _ = ShutdownWindowAsync();
+        return true;
+    }
+
+    private bool CanCloseWindow() => !saving && !historyClearing && settingsDialog is null &&
+        desktopIntegration.IsOwnerEnabled;
+
+    // WPF implicitly shuts down on logoff/shutdown. Do not intercept it as a user close.
+    internal void PrepareForSessionEnd()
+    {
+        closing = closeAllowed = true;
+        StopDesktopServices();
+        _ = engine.DisposeAsync();
+    }
+
+    private void StopDesktopServices()
+    {
+        if (desktopServicesStopped) return;
+        desktopServicesStopped = true;
         debounce.Stop();
         currentSearch?.Cancel();
         fileOperation?.Cancel();
         engine.Changed -= OnIndexChanged;
+        StopSystemThemeWatch();
+        desktopIntegration.Dispose();
+        icons.Dispose();
+    }
+
+    private async Task ShutdownWindowAsync()
+    {
+        await Task.Yield();
+        StopDesktopServices();
         try
         {
             if (fileDone is { } done) await done.Task;
             if (snapshot is not null) await snapshot.DisposeAsync();
-            await engine.DisposeAsync();
         }
-        finally { closeAllowed = true; Close(); }
+        finally
+        {
+            try { await engine.DisposeAsync(); }
+            finally
+            {
+                // A system session end may have already closed the window while we awaited cleanup.
+                if (!closeAllowed) { closeAllowed = true; Close(); }
+            }
+        }
     }
 }

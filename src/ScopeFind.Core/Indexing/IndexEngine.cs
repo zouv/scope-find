@@ -53,9 +53,12 @@ public sealed class IndexEngine : IAsyncDisposable
     public Task ApplyAsync(ScopeSettings settings) => Enqueue(new ScopePlan(settings.Normalize(), profile));
     public Task RefreshAsync() => Enqueue(null);
 
-    private Task Enqueue(ScopePlan? plan)
+    // Reset rows transactionally on the sole writer. The rebuild scan proceeds in the background.
+    public Task RebuildAsync() => Enqueue(null, rebuild: true);
+
+    private Task Enqueue(ScopePlan? plan, bool rebuild = false)
     {
-        var work = new Work(plan);
+        var work = new Work(plan, rebuild);
         lock (pendingLock)
         {
             if (terminalError is { } error) return Task.FromException(error);
@@ -108,10 +111,16 @@ public sealed class IndexEngine : IAsyncDisposable
                     try
                     {
                         if (work.Plan is { } plan) ApplyPlan(store, plan);
-                        else foreach (var state in states) Schedule(state);
-                        Publish(work.Plan is not null);
+                        else
+                        {
+                            if (work.Rebuild) store.ClearEntries(token);
+                            foreach (var state in states) Schedule(state);
+                        }
+                        Publish(work.Plan is not null || work.Rebuild);
                         work.Done.TrySetResult();
                     }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    { work.Done.TrySetCanceled(token); throw; }
                     catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
                     { work.Done.TrySetException(ex); }
                 }
@@ -373,9 +382,10 @@ public sealed class IndexEngine : IAsyncDisposable
         lifetime.Dispose();
     }
 
-    private sealed class Work(ScopePlan? plan)
+    private sealed class Work(ScopePlan? plan, bool rebuild)
     {
         internal ScopePlan? Plan { get; } = plan;
+        internal bool Rebuild { get; } = rebuild;
         internal TaskCompletionSource Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 

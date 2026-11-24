@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"
+     role="img" aria-labelledby="sf-title sf-description">
+  <title id="sf-title">ScopeFind</title>
+  <desc id="sf-description">A cyan folder and a white magnifying glass with a mint focus point on a rounded navy tile.</desc>
+  <defs>
+    <linearGradient id="tile" x2="1" y2="1">
+      <stop stop-color="#254a72"/>
+      <stop offset="0.58" stop-color="#152e52"/>
+      <stop offset="1" stop-color="#0b1832"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="1" y2="1">
+      <stop stop-color="#5c8db4"/>
+      <stop offset="1" stop-color="#233d65"/>
+    </linearGradient>
+    <linearGradient id="tab" x2="0.8" y2="1">
+      <stop stop-color="#55c8ed"/>
+      <stop offset="1" stop-color="#237cad"/>
+    </linearGradient>
+    <linearGradient id="folder" x1="0.1" y1="0" x2="0.8" y2="1">
+      <stop stop-color="#abf3ff"/>
+      <stop offset="1" stop-color="#37badf"/>
+    </linearGradient>
+    <linearGradient id="glass" x2="1" y2="1">
+      <stop stop-color="#24536e"/>
+      <stop offset="1" stop-color="#142c48"/>
+    </linearGradient>
+    <linearGradient id="silver" gradientUnits="userSpaceOnUse" x1="267" y1="211" x2="418" y2="392">
+      <stop stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#c3f0ff"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="16" y="16" width="480" height="480" rx="112"
+        fill="url(#tile)" stroke="url(#edge)" stroke-width="8"/>
+
+  <!-- The stepped tab identifies the scope as a folder, even at 16 px. -->
+  <path fill="url(#tab)" d="M76 159C76 141 90 128 108 128H183C197 128 206 133 215 143L238 168H362C381 168 394 181 394 200V230H76Z"/>
+  <path fill="url(#folder)" d="M106 187H371C390 187 401 201 398 220L377 325C373 344 359 356 339 356H108C90 356 76 342 76 324V217C76 200 89 187 106 187Z"/>
+
+  <!-- A dark keyline keeps the glass separate from the folder where they overlap. -->
+  <path d="M352 320L411 379" fill="none" stroke="#112743" stroke-width="58" stroke-linecap="round"/>
+  <circle cx="306" cy="274" r="96" fill="#112743"/>
+  <path d="M352 320L411 379" fill="none" stroke="url(#silver)" stroke-width="36" stroke-linecap="round"/>
+  <circle cx="306" cy="274" r="72" fill="url(#glass)" stroke="url(#silver)" stroke-width="28"/>
+  <circle cx="306" cy="274" r="21" fill="#67efc3"/>
+</svg>

@@ -107,6 +107,29 @@ public sealed class IndexTests
     }
 
     [Fact]
+    public async Task CalibrationKeepsOfflineRowsWhileRebuildClearsThemAndRescansOnlyCurrentRoots()
+    {
+        using var box = new Sandbox();
+        box.Put("original.txt");
+        var off = Path.Combine(box.Root, "offline");
+        await using var engine = box.Engine();
+        await engine.ApplyAsync(box.Set(new FolderSettings(box.Data, Monitor: false)));
+        await Sandbox.Settled(engine);
+        Directory.Move(box.Data, off);
+        await engine.RefreshAsync();
+        await Sandbox.WaitFor(() => Task.FromResult(engine.Status.Folders.Single().Stage == IndexStage.Unavailable));
+        Assert.Equal("original.txt", Assert.Single((await Sandbox.Find(engine)).Entries).Name);
+        await engine.RebuildAsync();
+        await Sandbox.WaitFor(() => Task.FromResult(engine.Status.Folders.Single().Stage == IndexStage.Unavailable));
+        Assert.Empty((await Sandbox.Find(engine)).Entries);
+        Assert.True(File.Exists(Path.Combine(off, "original.txt")));
+        box.Put("returned.txt");
+        await engine.RefreshAsync();
+        await Sandbox.Settled(engine);
+        Assert.Equal("returned.txt", Assert.Single((await Sandbox.Find(engine)).Entries).Name);
+    }
+
+    [Fact]
     public async Task SettingsChangeDropsOldScopeRowsAndDoesNotTouchSourceFiles()
     {
         using var box = new Sandbox();

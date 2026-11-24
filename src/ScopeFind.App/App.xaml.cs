@@ -6,6 +6,7 @@ using System.Security.Principal;
 using System.Text;
 using System.Threading;
 using System.Windows;
+using System.Windows.Threading;
 using ScopeFind.Core;
 using ScopeFind.Core.Configuration;
 using ScopeFind.Core.Search;
@@ -17,10 +18,17 @@ public partial class App : Application
     private Mutex? mutex;
     private readonly CancellationTokenSource lifetime = new();
     private bool ownsMutex;
+    private readonly bool startDesktop;
+
+    public App() : this(startDesktop: true) { }
+
+    // Hosts that create their own windows can use the compiled resources without CLI/IPC startup.
+    internal App(bool startDesktop) => this.startDesktop = startDesktop;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (!startDesktop) return;
         try
         {
             var launch = LaunchSearch.Parse(e.Args, Environment.CurrentDirectory);
@@ -57,6 +65,8 @@ public partial class App : Application
             {
                 if (!Dispatcher.HasShutdownStarted) _ = Dispatcher.BeginInvoke(() => window.Receive(request));
             }, lifetime.Token);
+            var stopPipe = FormattableString.Invariant($"ScopeFind.Exit.{current.Id}.{current.StartTime.ToUniversalTime().Ticks}");
+            _ = InstanceChannel.ListenForExitAsync(stopPipe, token => Dispatcher.InvokeAsync(window.RequestExit, DispatcherPriority.Normal, token).Task, lifetime.Token);
             window.Show();
         }
         catch (Exception ex)
@@ -64,6 +74,17 @@ public partial class App : Application
             MessageBox.Show("启动或转交请求失败：" + ex.Message, AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
+    }
+
+    private void ApplyWindowCaption(object sender, EventArgs e)
+    {
+        if (sender is Window window) Appearance.UpdateCaption(window);
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        base.OnSessionEnding(e);
+        if (!e.Cancel && MainWindow is MainWindow window) window.PrepareForSessionEnd();
     }
 
     protected override void OnExit(ExitEventArgs e)

@@ -5,7 +5,7 @@
 ## 快速开始
 
 1. 完整解压 Release ZIP，双击 `ScopeFind.exe`。Release 已包含 .NET Desktop Runtime，可免安装运行。
-2. 打开「选项 → 索引 · 文件夹」，添加一个常用目录。深度为 `1` 时只索引直接子项，为 `0` 时不限。默认不扫描任何目录。
+2. 打开「选项 → 索引目录」，添加一个常用目录。深度为 `1` 时只索引直接子项，为 `0` 时不限。默认不扫描任何目录。
 3. 输入 `合同 ext:pdf;docx`、`*.xlsx dm:last7days`，或打开「搜索 → 高级搜索」。按 `Ctrl+D` 保存常用搜索。
 
 ## 功能与取舍
@@ -39,7 +39,7 @@ sh manager.sh package
 | `dev` | 构建 Debug 并启动窗口 |
 | `run` | 启动已构建的应用（没有构建产物时先构建） |
 | `start` | 同 `run`（后台启动并记录 `.runtime/app.json`） |
-| `stop` | 请求应用正常退出并等待最多 30 秒（绝不强杀） |
+| `stop` | 请求前台或托盘中的受管应用正常退出，默认最多等 30 秒（绝不强杀） |
 | `restart` | `stop` 后再 `start` |
 | `status` | 查看是否在运行（pid、exe、启动时间） |
 | `test` | `dotnet test` |

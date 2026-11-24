@@ -1,15 +1,16 @@
 using System.Globalization;
-using System.Windows.Media;
 using ScopeFind.Core.Search;
 
 namespace ScopeFind.App;
 
-public sealed class DisplayRow(SearchEntry entry)
+public sealed class DisplayRow
 {
+    public DisplayRow(SearchEntry entry) : this(entry, null) { }
+    internal DisplayRow(SearchEntry entry, ShellIcons? icons) => (Entry, Icons) = (entry, icons);
+
+    internal ShellIcons? Icons { get; }
     private static readonly string[] Units = ["B", "KB", "MB", "GB", "TB", "PB"];
-    private static readonly Brush FolderBrush = MakeBrush(172, 111, 14);
-    private static readonly Brush FileBrush = MakeBrush(83, 103, 121);
-    internal SearchEntry Entry { get; } = entry;
+    internal SearchEntry Entry { get; }
     public string Name => Entry.Name;
     public string Parent => Entry.Parent;
     public string Size => Entry.SizeBytes is { } size ? FormatBytes(size) : "";
@@ -17,16 +18,6 @@ public sealed class DisplayRow(SearchEntry entry)
     public string Created => Date(Entry.CreatedUtc);
     public string Type => Entry.IsDirectory ? "文件夹" : Entry.Extension;
     private static string Date(System.DateTime? time) => time?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "";
-    public string Symbol => Entry.IsDirectory ? "\uE8B7" : "\uE7C3";
-    public Brush SymbolBrush => Entry.IsDirectory ? FolderBrush : FileBrush;
-
-    private static Brush MakeBrush(byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
-    }
-
     private static string FormatBytes(long size)
     {
         var n = (double)size;

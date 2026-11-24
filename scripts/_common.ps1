@@ -85,7 +85,11 @@ function Get-ManagedProcess {
     $process = Get-Process -Id $saved.pid -ErrorAction SilentlyContinue
     if (-not $process) { return $null }
     try {
-        if ($process.StartTime.ToUniversalTime().Ticks.ToString() -eq [string]$saved.started) { return $process }
+        $path = [string]$process.Path
+        [void](Assert-ManagedPath $path)
+        if ([string]::Equals($path, [string]$saved.path, [StringComparison]::OrdinalIgnoreCase) -and
+            [IO.Path]::GetFileName($path) -eq "$AppName.exe" -and
+            $process.StartTime.ToUniversalTime().Ticks.ToString() -eq [string]$saved.started) { return $process }
     } catch { }
     return $null
 }
