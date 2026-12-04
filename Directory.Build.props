@@ -5,7 +5,7 @@
     <BaseTfm>net10.0</BaseTfm>
 
     <!-- 版本号唯一出处：exe / zip 文件名 / 程序集版本都读它。 -->
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Authors>ScopeFind</Authors>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 

@@ -24,6 +24,7 @@ public partial class PresetsWindow : Window
         this.bookmarks = bookmarks;
         this.current = current;
         InitializeComponent();
+        Appearance.PrepareDialog(this);
         Title = bookmarks ? "组织书签" : "组织搜索过滤器";
         Hint.Text = bookmarks ? "打开书签会恢复搜索词、匹配选项、过滤器和排序；不会修改索引范围。" :
             "过滤器与搜索框中的查询同时生效，不会修改搜索文字或索引规则。";

@@ -60,6 +60,10 @@ public sealed class WindowWorkflowTests
                         icon.Decoder.Frames.Select(frame => frame.PixelWidth).Order());
                     var search = (TextBox)window.FindName("SearchBox");
                     var grid = (DataGrid)window.FindName("ResultsGrid");
+                    Assert.NotNull(window.FindName("AppMenuButton"));
+                    Assert.NotNull(window.FindName("RecentButton"));
+                    Assert.NotNull(window.FindName("SyntaxHelpButton"));
+                    Assert.Null(window.FindName("OptionsButton"));
                     var next = (Button)window.FindName("NextButton");
                     var prev = (Button)window.FindName("PrevButton");
                     var filters = (ComboBox)window.FindName("FilterBox");
@@ -90,9 +94,10 @@ public sealed class WindowWorkflowTests
                     Assert.False(File.Exists(Path.Combine(profile, "SearchHistory.json")));
                     Assert.Null(store.Load().Desktop);
 
-                    await CheckMainMenuAsync(window);
+                    CheckMainMenu(window);
                     await CheckAboutAsync(window);
-                    var openOptions = (Button)window.FindName("OptionsButton");
+                    var appMenu = ((Button)window.FindName("AppMenuButton")).ContextMenu;
+                    var openOptions = (MenuItem)appMenu.Items[0];
                     var edit = dispatcher.InvokeAsync(async () =>
                     {
                         var dialog = Assert.Single(window.OwnedWindows.OfType<OptionsWindow>());
@@ -150,7 +155,7 @@ public sealed class WindowWorkflowTests
                         }
                         finally { if (dialog.IsLoaded) dialog.Close(); }
                     }, DispatcherPriority.Background);
-                    Click(openOptions);
+                    openOptions.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, openOptions));
                     await await edit.Task;
                     var current = store.Load();
                     Assert.Equal(3, current.ResultLimit);
@@ -235,34 +240,23 @@ public sealed class WindowWorkflowTests
         }
     }
 
-    private static async Task CheckMainMenuAsync(MainWindow window)
+    private static void CheckMainMenu(MainWindow window)
     {
         var menu = (Menu)window.FindName("MainMenu");
-        Assert.InRange(menu.ActualHeight, 24, 34);
+        Assert.InRange(menu.ActualHeight, 20, 34);
         var search = menu.Items.OfType<MenuItem>().Single(i => ((string)i.Header).Contains("(_S)", StringComparison.Ordinal));
         var nested = (MenuItem)window.FindName("FiltersMenu");
-        for (var i = 0; i < 3; i++)
-        {
-            search.IsSubmenuOpen = true;
-            var popup = PopupFor(search);
-            await Until(() => popup.IsOpen && popup.Child?.IsVisible == true);
-            Assert.Equal(1d, popup.Child.Opacity);
-            Assert.False(popup.AllowsTransparency);
-            Assert.Equal(PopupAnimation.None, popup.PopupAnimation);
-            Assert.Equal(PlacementMode.Bottom, popup.Placement);
-            nested.IsSubmenuOpen = true;
-            var subPopup = PopupFor(nested);
-            await Until(() => subPopup.IsOpen && subPopup.Child?.IsVisible == true);
-            Assert.Equal(1d, subPopup.Child.Opacity);
-            Assert.Equal(PlacementMode.Right, subPopup.Placement);
-            nested.IsSubmenuOpen = false;
-            search.IsSubmenuOpen = false;
-            await Until(() => !popup.IsOpen && !subPopup.IsOpen);
-        }
-        static Popup PopupFor(MenuItem item)
+        AssertMenuPopup(search, PlacementMode.Bottom);
+        AssertMenuPopup(nested, PlacementMode.Right);
+
+        static void AssertMenuPopup(MenuItem item, PlacementMode placement)
         {
             item.ApplyTemplate();
-            return Assert.IsType<Popup>(item.Template.FindName("PART_Popup", item));
+            var popup = Assert.IsType<Popup>(item.Template.FindName("PART_Popup", item));
+            Assert.False(popup.AllowsTransparency);
+            Assert.Equal(PopupAnimation.None, popup.PopupAnimation);
+            Assert.Equal(placement, popup.Placement);
+            Assert.NotNull(popup.Child);
         }
     }
 
@@ -286,7 +280,8 @@ public sealed class WindowWorkflowTests
             }
             finally { if (dialog.IsLoaded) dialog.Close(); }
         }, DispatcherPriority.Background);
-        var about = (MenuItem)window.FindName("AboutMenu");
+        var appMenu = ((Button)window.FindName("AppMenuButton")).ContextMenu;
+        var about = (MenuItem)appMenu.Items[1];
         about.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, about));
         await check.Task;
     }

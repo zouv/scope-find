@@ -106,11 +106,11 @@
 
 项目有 `manager.sh` 时，构建 / 运行 / 测试命令的唯一来源是 `manager.sh`（`sh manager.sh help` 看全部）；新增或修改命令先改它，再同步这里和 README 的命令表（`sh check-docs.sh` 会核对 help 与 README 是否一致）。纯文档项目没有 `manager.sh`，直接在 §4 写实际使用的脚本 / 命令：
 
-- 开发运行：`sh manager.sh dev`（构建 Debug 并启动窗口）
+- 开发运行：`sh manager.sh dev`（构建 Debug 并启动窗口；本仓库实例先请求正常退出）
 - 环境自检：`sh manager.sh doctor`（.NET SDK / PowerShell / 目标框架）
 - 测试：`sh manager.sh test`（xUnit）
 - 交付前总检：`sh manager.sh verify`（test + 严格编译 + check-docs）
-- 打包：`sh manager.sh package`（产物在 `dist/dev` 调试包与 `dist/release` 免安装包 / SHA256SUMS）
+- 打包：`sh manager.sh package`（产物在 `dist/dev` 调试包与 `dist/release` 免安装包 / SHA256SUMS；本仓库实例先请求正常退出）
 - 生命周期：`sh manager.sh run|stop|status`；`stop` 只请求正常退出，超时由人处理，不强杀
 - Windows 资源管理器里双击：`dev.bat` `run.bat` `stop.bat` `build.bat` `test.bat` `verify.bat` `package.bat` `clean.bat` `ci.bat`
 

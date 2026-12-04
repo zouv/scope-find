@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img alt="Release" src="https://img.shields.io/badge/release-0.1.0-blue" /></a>
+  <a href="../../releases/latest"><img alt="Release" src="https://img.shields.io/badge/release-0.2.0-blue" /></a>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20x64-0078D4?logo=windows&logoColor=white" />
   <img alt=".NET" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-green" />
@@ -60,7 +60,7 @@ ScopeFind 是一个原生 Windows 桌面搜索工具。它只索引你明确添�
 ## 快速开始
 
 1. 从 [Releases](../../releases/latest) 下载 Windows x64 发布包，**完整解压**后双击 `ScopeFind.exe`。Release 包已包含 .NET Desktop Runtime，可免安装运行；不要只单独移动 EXE。
-2. 打开「选项 → 索引目录 → 浏览」，添加一个常用目录。深度 `1` 只索引直接子项，`0` 表示不限；默认不扫描任何目录。
+2. 打开设置（标题栏应用图标菜单 → 设置，或按 `Ctrl+P`）→「索引目录」→「浏览」，添加一个常用目录。深度 `1` 只索引直接子项，`0` 表示不限；默认不扫描任何目录。
 3. 在搜索框输入查询，例如：
 
    ```text
@@ -108,7 +108,7 @@ ScopeFind 是一个原生 Windows 桌面搜索工具。它只索引你明确添�
 
 ## 桌面集成
 
-- **托盘驻留**：在「工具 → 选项 → 界面」勾选「关闭主窗口后在后台运行」并应用（默认关闭）。关闭窗口后索引继续更新，可从托盘恢复或退出。
+- **托盘驻留**：在设置 →「界面」（标题栏应用图标菜单 → 设置，或 `Ctrl+P`）勾选「关闭主窗口后在后台运行」并应用（默认关闭）。关闭窗口后索引继续更新，可从托盘恢复或退出。
 - **唤起方式**：双击托盘图标、重新启动同一配置的 ScopeFind，或按已设置的全局唤起键。
 - **快捷键**：`Ctrl+F` 回到搜索框，`Ctrl+Enter` 打开所在目录，`Ctrl+C` 复制路径，`Ctrl+Shift+C` 复制文件名，`Ctrl+D` 保存书签，`Ctrl+H` 查找历史，`Ctrl+PageUp` / `Ctrl+PageDown` 翻页。
 - **真正退出**：使用「文件 → 退出」或托盘右键菜单中的「退出 ScopeFind」。
@@ -157,7 +157,7 @@ sh manager.sh package  # 生成调试包与免安装发布包
 | 命令 | 说明 |
 |---|---|
 | `build` | 构建解决方案（Debug；`--configuration Release` 出 Release） |
-| `dev` | 构建 Debug 并启动窗口 |
+| `dev` | 构建 Debug 并启动窗口（本仓库实例先请求正常退出） |
 | `run` | 启动已构建的应用（没有构建产物时先构建） |
 | `start` | 同 `run`（后台启动并记录 `.runtime/app.json`） |
 | `stop` | 请求前台或托盘中的受管应用正常退出，默认最多等 30 秒（绝不强杀） |
@@ -165,26 +165,26 @@ sh manager.sh package  # 生成调试包与免安装发布包
 | `status` | 查看是否在运行（pid、exe、启动时间） |
 | `test` | `dotnet test` |
 | `verify` | 交付前总检：test + 严格编译（warnaserror）+ check-docs |
-| `package` | 出包到 `dist/dev`（Debug 调试包）与 `dist/release`（`unpack/` + 免安装 zip + SHA256SUMS） |
+| `package` | 出包到 `dist/dev`（Debug 调试包）与 `dist/release`（`unpack/` + 免安装 zip + SHA256SUMS；本仓库实例先请求正常退出） |
 | `clean` | 清理 bin/obj、`dist/`、`.runtime/staging` |
 | `doctor` | 检查 .NET SDK / PowerShell / 目标框架 |
 | `check-docs` | 文档体系机械体检（同 `sh check-docs.sh`） |
 | `help` | 显示本帮助 |
 
-`package` 也接受 `pack` 别名。脚本绝不会强杀应用进程：`stop` 只发送正常关闭请求，超时后报告给用户。
+`package` 也接受 `pack` 别名。脚本绝不会强杀应用进程：`stop` 只发送正常关闭请求，超时后报告给用户；`dev` 与 `package` 在构建前也只会请求本仓库内的运行实例正常退出，仍不会强杀。
 
 ## 双击脚本（Windows）
 
 | 脚本 | 作用 |
 |---|---|
-| `dev.bat` | 正常关闭本仓库脚本启动的实例，构建 Debug 并运行 |
+| `dev.bat` | 请求本仓库内运行的实例正常退出，构建 Debug 并运行 |
 | `run.bat [dev\|release]` | 启动本仓库的构建产物，默认 Debug |
 | `stop.bat` | 请求本仓库的受管实例正常退出（不强杀） |
 | `build.bat` | 构建解决方案 |
 | `test.bat` | 运行 Core 与 WPF 集成测试 |
 | `verify.bat` | 运行测试、严格编译、检查文档 |
 | `ci.bat` | clean → verify → package |
-| `package.bat` | 生成 Debug 与独立 Release 包；若本仓库程序运行中则提示先关闭 |
+| `package.bat` | 生成 Debug 与独立 Release 包；本仓库实例会先收到正常退出请求 |
 | `clean.bat` | 清理本仓库的构建产物 |
 
 `SCOPE_FIND_NO_PAUSE=1` 可关掉批处理失败时的暂停。

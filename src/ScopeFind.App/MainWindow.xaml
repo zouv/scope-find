@@ -3,199 +3,419 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:ScopeFind.App"
         Style="{StaticResource DesktopWindow}"
-        Title="ScopeFind" Width="1080" Height="650" MinWidth="640" MinHeight="365"
-        WindowStartupLocation="CenterScreen" PreviewKeyDown="WindowKeyDown" AllowDrop="True" DragOver="FileDragOver" Drop="FileDrop">
-    <DockPanel>
-        <Menu x:Name="MainMenu" DockPanel.Dock="Top" Padding="6,0" Background="{DynamicResource SfSurface}"
-              BorderBrush="{DynamicResource SfStroke}" BorderThickness="0,0,0,1">
-            <Menu.Resources>
-                <ResourceDictionary Source="MainMenuStyles.xaml" />
-            </Menu.Resources>
-            <MenuItem Header="文件(_F)">
-                <MenuItem Header="打开(_O)" Click="OpenClick" InputGestureText="Enter" />
-                <MenuItem Header="打开所在文件夹" Click="OpenParentClick" />
-                <Separator />
-                <MenuItem Header="打开 EFU 离线清单…" Click="OpenEfuClick" InputGestureText="Ctrl+O" />
-                <MenuItem x:Name="CloseEfuMenu" Header="关闭离线清单" Click="CloseEfuClick" IsEnabled="False" />
-                <Separator />
-                <MenuItem Header="导出当前查询全部…" Click="ExportAllClick" InputGestureText="Ctrl+E" />
-                <MenuItem Header="仅导出选中项…" Click="ExportSelectedClick" />
-                <Separator />
-                <MenuItem x:Name="ExitMenu" Header="退出(_X)" Click="ExitClick" />
-            </MenuItem>
-            <MenuItem Header="编辑(_E)">
-                <MenuItem Header="复制完整路径" Click="CopyPathClick" InputGestureText="Ctrl+C" />
-                <MenuItem Header="复制文件名" Click="CopyNameClick" InputGestureText="Ctrl+Shift+C" />
-                <MenuItem Header="在选中目录中搜索" Click="SearchFolderClick" />
-                <MenuItem Header="清空搜索" Click="ClearClick" InputGestureText="Esc" />
-            </MenuItem>
-            <MenuItem Header="视图(_V)">
-                <MenuItem x:Name="FocusSearchMenu" Header="聚焦搜索框" Click="FocusSearchClick" InputGestureText="Ctrl+F" />
-                <MenuItem x:Name="TopMenu" Header="总在最前" IsCheckable="True" Click="DisplayOptionsClick" />
-                <MenuItem x:Name="MetadataMenu" Header="显示创建时间与类型列" IsCheckable="True" Click="DisplayOptionsClick" />
-                <MenuItem Header="统计当前匹配总数" Click="CountClick" />
-                <MenuItem Header="索引状态…" Click="ShowStatusClick" />
-            </MenuItem>
-            <MenuItem Header="搜索(_S)">
-                <MenuItem x:Name="AdvancedMenu" Header="高级搜索…" Click="AdvancedClick" InputGestureText="Ctrl+Shift+S" />
-                <Separator />
-                <MenuItem x:Name="CaseMenu" Header="匹配大小写" IsCheckable="True" Click="SearchOptionsClick" />
-                <MenuItem x:Name="WordMenu" Header="匹配完整单词" IsCheckable="True" Click="SearchOptionsClick" />
-                <MenuItem x:Name="PathMenu" Header="匹配完整路径" IsCheckable="True" Click="SearchOptionsClick" />
-                <MenuItem x:Name="RegexMenu" Header="启用正则表达式" IsCheckable="True" Click="SearchOptionsClick" />
-                <Separator />
-                <MenuItem x:Name="FiltersMenu" Header="过滤器" />
-                <MenuItem Header="将当前查询添加到过滤器…" Click="AddFilterClick" />
-                <MenuItem Header="组织过滤器…" Click="ManageFiltersClick" InputGestureText="Ctrl+Shift+F" />
-            </MenuItem>
-            <MenuItem Header="书签(_B)">
-                <MenuItem Header="添加到书签…" Click="AddBookmarkClick" InputGestureText="Ctrl+D" />
-                <MenuItem Header="组织书签…" Click="ManageBookmarksClick" InputGestureText="Ctrl+Shift+B" />
-                <Separator />
-                <MenuItem x:Name="BookmarksMenu" Header="打开书签" />
-            </MenuItem>
-            <MenuItem Header="历史(_I)">
-                <MenuItem x:Name="RecordHistoryMenu" Header="记录搜索历史（本机）" IsCheckable="True" Click="ToggleHistoryClick" />
-                <MenuItem x:Name="HistoryMenu" Header="查找搜索历史…" Click="HistoryClick" InputGestureText="Ctrl+H" />
-                <MenuItem Header="清空搜索历史…" Click="ClearHistoryClick" />
-            </MenuItem>
-            <MenuItem Header="工具(_T)">
-                <MenuItem x:Name="OptionsMenu" Header="选项…" Click="OptionsClick" InputGestureText="Ctrl+P" />
-                <MenuItem x:Name="RefreshMenu" Header="校准索引" Click="RefreshClick" InputGestureText="F5" />
-            </MenuItem>
-            <MenuItem Header="帮助(_H)">
-                <MenuItem Header="搜索语法" Click="SyntaxClick" />
-                <MenuItem x:Name="AboutMenu" Header="关于 ScopeFind" Click="AboutClick" />
-            </MenuItem>
-        </Menu>
-        <Grid DockPanel.Dock="Top" Margin="12,10,12,8" KeyboardNavigation.TabNavigation="Continue">
-            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="146" />
-                <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+        Title="ScopeFind" Width="1080" Height="650" MinWidth="800" MinHeight="365"
+        WindowStyle="None" ResizeMode="CanResize"
+        WindowStartupLocation="CenterScreen" PreviewKeyDown="WindowKeyDown" PreviewMouseDown="WindowPreviewMouseDown"
+        Deactivated="WindowDeactivated" AllowDrop="True" DragOver="FileDragOver" Drop="FileDrop">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" CornerRadius="0"
+                      GlassFrameThickness="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="CaptionButton" TargetType="Button">
+            <Setter Property="Width" Value="42" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource SfMuted}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Fill" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SfHover}" />
+                                <Setter Property="Foreground" Value="{DynamicResource SfText}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SfStroke}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Fill" Property="BorderBrush" Value="{DynamicResource SfAccent}" />
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="Tag" Value="Close" />
+                                    <Condition Property="IsMouseOver" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Fill" Property="Background" Value="#E81123" />
+                                <Setter Property="Foreground" Value="White" />
+                            </MultiTrigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="Tag" Value="Close" />
+                                    <Condition Property="IsPressed" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Fill" Property="Background" Value="#C50F1F" />
+                                <Setter Property="Foreground" Value="White" />
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="InlineIconButton" TargetType="Button">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource SfMuted}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Fill" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SfHover}" />
+                                <Setter Property="Foreground" Value="{DynamicResource SfText}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SfStroke}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Fill" Property="BorderBrush" Value="{DynamicResource SfAccent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RecentItem" TargetType="Button">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource SfText}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Fill" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1"
+                                CornerRadius="5" Margin="6,1" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SfHover}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SfAccentWash}" />
+                                <Setter Property="Foreground" Value="{DynamicResource SfAccentOnWash}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Fill" Property="BorderBrush" Value="{DynamicResource SfAccent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="40" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="{DynamicResource SfSurface}" BorderBrush="{DynamicResource SfStroke}" BorderThickness="0,0,0,1">
             <Grid>
-                <TextBox x:Name="SearchBox" AutomationProperties.Name="搜索文件名或路径" Height="36" Padding="34,6,9,6"
-                         MaxLength="2048" VerticalContentAlignment="Center" TextChanged="SearchTextChanged" />
-                <TextBlock Text="&#xE721;" Style="{StaticResource SfGlyph}" FontSize="15" Margin="11,0,0,0"
-                           Foreground="{DynamicResource SfAccent}" HorizontalAlignment="Left" IsHitTestVisible="False" />
-                <TextBlock Text="输入文件名、路径或搜索语法" Margin="34,0,8,0" VerticalAlignment="Center" IsHitTestVisible="False"
-                           Foreground="{DynamicResource SfMuted}" TextTrimming="CharacterEllipsis">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-            </Grid>
-            <Button x:Name="HistoryButton" Grid.Column="1" Width="36" Margin="5,0,0,0" Click="QuickHistoryClick"
-                    AutomationProperties.Name="最近搜索" ToolTip="最近搜索（Alt+↓）" IsEnabled="False">
-                <TextBlock Text="&#xE81C;" Style="{StaticResource SfGlyph}" />
-            </Button>
-            <ComboBox x:Name="FilterBox" Grid.Column="2" Margin="8,0,0,0" DisplayMemberPath="Label"
-                      AutomationProperties.Name="搜索过滤器" SelectionChanged="FilterChanged" VerticalContentAlignment="Center" />
-            <Button x:Name="SearchNowButton" Grid.Column="3" Margin="8,0,0,0" Padding="10,0" Content="搜索"
-                    Style="{DynamicResource AccentButtonStyle}" ToolTip="执行搜索（Enter）" Visibility="Collapsed" Click="SearchNowClick" />
-            <Button x:Name="OptionsButton" Grid.Column="4" Margin="8,0,0,0" Padding="10,0" Click="OptionsClick"
-                    AutomationProperties.Name="打开选项" ToolTip="打开选项（Ctrl+P）">
-                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE713;" Style="{StaticResource SfGlyph}" Margin="0,0,6,0" />
-                    <TextBlock Text="选项" VerticalAlignment="Center" /></StackPanel>
-            </Button>
-            <Grid Grid.Row="1" Grid.ColumnSpan="5" Margin="1,7,0,0">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <Border x:Name="SourcePill" Background="{DynamicResource SfAccentWash}" CornerRadius="4" Padding="7,2">
-                    <TextBlock x:Name="SourceLabel" Text="实时索引" Foreground="{DynamicResource SfAccentOnWash}" FontSize="12" FontWeight="SemiBold" />
-                </Border>
-                <TextBlock Grid.Column="1" x:Name="QueryHint" Margin="9,0" Text="匹配文件名 · 忽略大小写" FontSize="12"
-                           Foreground="{DynamicResource SfMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="2" FontSize="12" VerticalAlignment="Center">
-                    <Hyperlink Click="SyntaxClick" Foreground="{DynamicResource SfAccent}" TextDecorations="None">搜索语法</Hyperlink>
-                </TextBlock>
-            </Grid>
-        </Grid>
-        <Border DockPanel.Dock="Top" x:Name="OfflineBanner" Visibility="Collapsed" Margin="12,0,12,8" Padding="9,4"
-                Style="{StaticResource SfPanel}">
-            <DockPanel>
-                <Button DockPanel.Dock="Right" Content="返回实时索引" Padding="8,1" MinHeight="24" Click="CloseEfuClick" />
-                <TextBlock x:Name="EfuText" Margin="1,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            </DockPanel>
-        </Border>
-        <Border DockPanel.Dock="Bottom" Background="{DynamicResource SfBase}" Padding="13,6" AutomationProperties.Name="状态栏">
-            <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="3*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <Button Content="{Binding Text, ElementName=IndexText}" ToolTip="{Binding ToolTip, ElementName=IndexText}" AutomationProperties.Name="查看索引状态"
-                        Click="ShowStatusClick" HorizontalAlignment="Left" MinWidth="0" MinHeight="26" Padding="5,0"
-                        Background="{DynamicResource SfSurface}" BorderBrush="{DynamicResource SfStroke}">
-                    <Button.ContentTemplate><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SfMuted}" FontSize="12" /></DataTemplate></Button.ContentTemplate>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="AppMenuButton" Style="{StaticResource CaptionButton}" Width="40" Click="AppMenuClick"
+                        ToolTip="应用菜单（设置、关于、退出）" AutomationProperties.Name="应用菜单"
+                        WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button.ContextMenu>
+                        <ContextMenu Closed="AppMenuClosed">
+                            <MenuItem Header="设置(_S)…" Click="OptionsClick" InputGestureText="Ctrl+P" />
+                            <MenuItem Header="ScopeFind(_X)" Click="AboutClick" />
+                            <Separator />
+                            <MenuItem Header="退出(_X)" Click="ExitClick" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                    <Image Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality"
+                           Source="pack://application:,,,/ScopeFind;component/Assets/ScopeFind.ico" />
                 </Button>
-                <TextBlock x:Name="IndexText" Text="正在读取配置…" Visibility="Collapsed" />
-                <TextBlock Grid.Column="1" x:Name="ResultText" Margin="10,0" Text=" " Foreground="{DynamicResource SfMuted}" FontSize="12"
-                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="2" Orientation="Horizontal">
-                    <Button x:Name="CancelFileButton" Content="取消操作" Visibility="Collapsed" Margin="0,0,8,0" MinHeight="26" Padding="8,1" Click="CancelFileClick" />
-                    <Button x:Name="PrevButton" Content="‹  上一页" Padding="8,1" Margin="0,0,5,0" MinHeight="26" IsEnabled="False" Click="PrevClick" ToolTip="上一页（Ctrl+Page Up）" />
-                    <Button x:Name="NextButton" Content="下一页  ›" Padding="8,1" MinHeight="26" IsEnabled="False" Click="NextClick" ToolTip="下一页（Ctrl+Page Down）" />
+                <Border Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="2,0,12,4" Padding="2,1"
+                        Background="{DynamicResource SfBase}" BorderBrush="{DynamicResource SfStroke}" BorderThickness="1" CornerRadius="5">
+                    <Menu x:Name="MainMenu" Padding="2,0" Background="Transparent" BorderThickness="0"
+                          VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Menu.Resources>
+                            <ResourceDictionary Source="MainMenuStyles.xaml" />
+                        </Menu.Resources>
+                        <MenuItem Header="文件(_F)">
+                            <MenuItem Header="打开(_O)" Click="OpenClick" InputGestureText="Enter" />
+                            <MenuItem Header="打开所在文件夹" Click="OpenParentClick" />
+                            <Separator />
+                            <MenuItem Header="打开 EFU 离线清单…" Click="OpenEfuClick" InputGestureText="Ctrl+O" />
+                            <MenuItem x:Name="CloseEfuMenu" Header="关闭离线清单" Click="CloseEfuClick" IsEnabled="False" />
+                            <Separator />
+                            <MenuItem Header="导出当前查询全部…" Click="ExportAllClick" InputGestureText="Ctrl+E" />
+                            <MenuItem Header="仅导出选中项…" Click="ExportSelectedClick" />
+                            <Separator />
+                            <MenuItem x:Name="ExitMenu" Header="退出(_X)" Click="ExitClick" />
+                        </MenuItem>
+                        <MenuItem Header="编辑(_E)">
+                            <MenuItem Header="复制完整路径" Click="CopyPathClick" InputGestureText="Ctrl+C" />
+                            <MenuItem Header="复制文件名" Click="CopyNameClick" InputGestureText="Ctrl+Shift+C" />
+                            <MenuItem Header="在选中目录中搜索" Click="SearchFolderClick" />
+                            <MenuItem Header="清空搜索" Click="ClearClick" InputGestureText="Esc" />
+                        </MenuItem>
+                        <MenuItem Header="视图(_V)">
+                            <MenuItem x:Name="FocusSearchMenu" Header="聚焦搜索框" Click="FocusSearchClick" InputGestureText="Ctrl+F" />
+                            <MenuItem x:Name="TopMenu" Header="总在最前" IsCheckable="True" Click="DisplayOptionsClick" />
+                            <MenuItem x:Name="MetadataMenu" Header="显示创建时间与类型列" IsCheckable="True" Click="DisplayOptionsClick" />
+                            <MenuItem Header="统计当前匹配总数" Click="CountClick" />
+                            <MenuItem Header="索引状态…" Click="ShowStatusClick" />
+                        </MenuItem>
+                        <MenuItem Header="搜索(_S)">
+                            <MenuItem x:Name="AdvancedMenu" Header="高级搜索…" Click="AdvancedClick" InputGestureText="Ctrl+Shift+S" />
+                            <Separator />
+                            <MenuItem x:Name="CaseMenu" Header="匹配大小写" IsCheckable="True" Click="SearchOptionsClick" />
+                            <MenuItem x:Name="WordMenu" Header="匹配完整单词" IsCheckable="True" Click="SearchOptionsClick" />
+                            <MenuItem x:Name="PathMenu" Header="匹配完整路径" IsCheckable="True" Click="SearchOptionsClick" />
+                            <MenuItem x:Name="RegexMenu" Header="启用正则表达式" IsCheckable="True" Click="SearchOptionsClick" />
+                            <Separator />
+                            <MenuItem x:Name="FiltersMenu" Header="过滤器" />
+                            <MenuItem Header="将当前查询添加到过滤器…" Click="AddFilterClick" />
+                            <MenuItem Header="组织过滤器…" Click="ManageFiltersClick" InputGestureText="Ctrl+Shift+F" />
+                            <Separator />
+                            <MenuItem x:Name="RefreshMenu" Header="校准索引" Click="RefreshClick" InputGestureText="F5" />
+                        </MenuItem>
+                        <MenuItem Header="书签(_B)">
+                            <MenuItem Header="添加到书签…" Click="AddBookmarkClick" InputGestureText="Ctrl+D" />
+                            <MenuItem Header="组织书签…" Click="ManageBookmarksClick" InputGestureText="Ctrl+Shift+B" />
+                            <Separator />
+                            <MenuItem x:Name="BookmarksMenu" Header="打开书签" />
+                        </MenuItem>
+                        <MenuItem Header="历史(_I)">
+                            <MenuItem x:Name="RecordHistoryMenu" Header="记录搜索历史（本机）" IsCheckable="True" Click="ToggleHistoryClick" />
+                            <MenuItem x:Name="HistoryMenu" Header="查找搜索历史…" Click="HistoryClick" InputGestureText="Ctrl+H" />
+                            <MenuItem Header="清空搜索历史…" Click="ClearHistoryClick" />
+                        </MenuItem>
+                    </Menu>
+                </Border>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button x:Name="MinimizeButton" Style="{StaticResource CaptionButton}" Click="MinimizeClick"
+                            ToolTip="最小化" AutomationProperties.Name="最小化">
+                        <TextBlock Text="&#xE921;" Style="{StaticResource SfGlyph}" FontSize="10" />
+                    </Button>
+                    <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Click="MaximizeClick"
+                            ToolTip="最大化" AutomationProperties.Name="最大化">
+                        <TextBlock x:Name="MaximizeGlyph" Text="&#xE922;" Style="{StaticResource SfGlyph}" FontSize="10" />
+                    </Button>
+                    <Button x:Name="CloseButton" Style="{StaticResource CaptionButton}" Tag="Close" Click="CloseClick"
+                            ToolTip="关闭" AutomationProperties.Name="关闭">
+                        <TextBlock Text="&#xE8BB;" Style="{StaticResource SfGlyph}" FontSize="10" />
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
-        <Border Margin="12,0,12,0" ClipToBounds="True" Style="{StaticResource SfPanel}">
-          <Grid ClipToBounds="True">
-            <DataGrid x:Name="ResultsGrid" AutomationProperties.Name="文件搜索结果" BorderThickness="0"
-                      Foreground="{DynamicResource SfText}" Background="{DynamicResource SfSurface}" RowBackground="{DynamicResource SfSurface}"
-                      ColumnHeaderHeight="33"
-                      AutoGenerateColumns="False" HeadersVisibility="Column" GridLinesVisibility="None"
-                      IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" RowHeight="25"
-                      CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="True" CanUserSortColumns="True"
-                      EnableRowVirtualization="True" EnableColumnVirtualization="True"
-                      VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True"
-                      Sorting="SortResults" MouseDoubleClick="RowDoubleClick" PreviewMouseRightButtonDown="SelectOnRightClick">
-                <DataGrid.Columns>
-                    <DataGridTemplateColumn x:Name="NameColumn" Header="名称" SortMemberPath="Name" Width="2*" MinWidth="145">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate DataType="{x:Type local:DisplayRow}">
-                                <DockPanel LastChildFill="True" Margin="9,0,6,0">
-                                    <local:ResultIcon EntryRow="{Binding}" DockPanel.Dock="Left" Margin="0,0,7,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                               ToolTip="{Binding Name}" />
-                                </DockPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="路径" Binding="{Binding Parent}" ElementStyle="{StaticResource SfCellText}" SortMemberPath="ParentPath" Width="3*" MinWidth="125" />
-                    <DataGridTextColumn Header="大小" Binding="{Binding Size}" ElementStyle="{StaticResource SfNumericCell}" SortMemberPath="Size" Width="94" MinWidth="60" />
-                    <DataGridTextColumn Header="修改时间" Binding="{Binding Modified}" ElementStyle="{StaticResource SfCellText}" SortMemberPath="Modified" Width="148" MinWidth="120" />
-                    <DataGridTextColumn x:Name="CreatedColumn" Header="创建时间" Binding="{Binding Created}" ElementStyle="{StaticResource SfCellText}" SortMemberPath="Created" Width="148" MinWidth="120" Visibility="Collapsed" />
-                    <DataGridTextColumn x:Name="ExtensionColumn" Header="类型" Binding="{Binding Type}" ElementStyle="{StaticResource SfCellText}" SortMemberPath="Extension" Width="85" MinWidth="58" Visibility="Collapsed" />
-                </DataGrid.Columns>
-                <DataGrid.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="打开" Click="OpenClick" />
-                        <MenuItem Header="打开所在文件夹" Click="OpenParentClick" />
-                        <MenuItem Header="在资源管理器中定位" Click="RevealClick" />
-                        <Separator />
-                        <MenuItem Header="复制完整路径" Click="CopyPathClick" />
-                        <MenuItem Header="复制文件名" Click="CopyNameClick" />
-                        <MenuItem Header="在此目录中搜索" Click="SearchFolderClick" />
-                    </ContextMenu>
-                </DataGrid.ContextMenu>
-            </DataGrid>
-            <Border x:Name="Welcome" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="18,42,18,12" Padding="19,16"
-                    MaxWidth="430" Style="{StaticResource SfPanel}" Background="{DynamicResource SfSubtle}">
-                <StackPanel>
-                    <TextBlock Text="从添加索引目录开始" FontSize="20" FontWeight="SemiBold" />
-                    <TextBlock Margin="0,6,0,12" Style="{StaticResource SfMutedText}"
-                               Text="ScopeFind 只查你选定的位置。每个目录可单独设置递归深度、排除子目录和文件筛选规则。" />
-                    <Button Content="添加索引目录…" Style="{DynamicResource AccentButtonStyle}" HorizontalAlignment="Left" Padding="10,3" Click="FolderOptionsClick" />
-                </StackPanel>
+
+        <DockPanel Grid.Row="1">
+            <Grid DockPanel.Dock="Top" Margin="12,10,12,8" KeyboardNavigation.TabNavigation="Continue">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" /><ColumnDefinition Width="146" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid>
+                    <TextBox x:Name="SearchBox" AutomationProperties.Name="搜索文件名或路径" Height="36" Padding="34,6,38,6"
+                             MaxLength="2048" VerticalContentAlignment="Center" TextChanged="SearchTextChanged" />
+                    <TextBlock Text="&#xE721;" Style="{StaticResource SfGlyph}" FontSize="15" Margin="11,0,0,0"
+                               Foreground="{DynamicResource SfAccent}" HorizontalAlignment="Left" IsHitTestVisible="False" />
+                    <TextBlock Text="输入文件名、路径或搜索语法" Margin="34,0,38,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                               Foreground="{DynamicResource SfMuted}" TextTrimming="CharacterEllipsis">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Button x:Name="RecentButton" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"
+                            Style="{StaticResource InlineIconButton}" Click="QuickHistoryClick"
+                            AutomationProperties.Name="最近搜索" ToolTip="最近搜索（Alt+↓）">
+                        <TextBlock Text="&#xE81C;" Style="{StaticResource SfGlyph}" FontSize="14" />
+                    </Button>
+                </Grid>
+                <ComboBox x:Name="FilterBox" Grid.Column="1" Margin="8,0,0,0" DisplayMemberPath="Label"
+                          AutomationProperties.Name="搜索过滤器" SelectionChanged="FilterChanged" VerticalContentAlignment="Center" />
+                <Button x:Name="SearchNowButton" Grid.Column="2" Margin="8,0,0,0" Padding="10,0" Content="搜索"
+                        Style="{DynamicResource AccentButtonStyle}" ToolTip="执行搜索（Enter）" Visibility="Collapsed" Click="SearchNowClick" />
+                <Button x:Name="SyntaxHelpButton" Grid.Column="3" Width="36" Height="36" Margin="8,0,0,0"
+                        Style="{StaticResource InlineIconButton}" Click="SyntaxClick"
+                        AutomationProperties.Name="搜索语法帮助" ToolTip="搜索语法帮助">
+                    <TextBlock Text="?" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                </Button>
+            </Grid>
+            <Border DockPanel.Dock="Top" x:Name="OfflineBanner" Visibility="Collapsed" Margin="12,0,12,8" Padding="9,4"
+                    Style="{StaticResource SfPanel}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="返回实时索引" Padding="8,1" MinHeight="24" Click="CloseEfuClick" />
+                    <TextBlock x:Name="EfuText" Margin="1,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
             </Border>
-            <StackPanel x:Name="EmptyResults" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16,33,16,0"
-                        IsHitTestVisible="False" Visibility="Collapsed">
-                <TextBlock Text="&#xE721;" Style="{StaticResource SfGlyph}" Foreground="{DynamicResource SfAccent}" FontSize="24" HorizontalAlignment="Center" />
-                <TextBlock Text="没有匹配项" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,7,0,3" />
-                <TextBlock Text="试试更短的关键词，或检查当前过滤器和索引范围。" Style="{StaticResource SfMutedText}" TextAlignment="Center" />
-            </StackPanel>
-          </Grid>
-        </Border>
-    </DockPanel>
+            <Border DockPanel.Dock="Bottom" Background="{DynamicResource SfBase}" Padding="13,6" AutomationProperties.Name="状态栏">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border x:Name="SourcePill" Background="{DynamicResource SfAccentWash}" CornerRadius="4" Padding="7,2" VerticalAlignment="Center">
+                            <TextBlock x:Name="SourceLabel" Text="实时索引" Foreground="{DynamicResource SfAccentOnWash}" FontSize="12" FontWeight="SemiBold" />
+                        </Border>
+                        <TextBlock x:Name="QueryHint" Margin="9,0,12,0" MaxWidth="280" Text="匹配文件名 · 忽略大小写" FontSize="12"
+                                   Foreground="{DynamicResource SfMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="{Binding Text, ElementName=IndexText}" ToolTip="{Binding ToolTip, ElementName=IndexText}" AutomationProperties.Name="查看索引状态"
+                            Click="ShowStatusClick" HorizontalAlignment="Left" MinWidth="0" MinHeight="26" Padding="5,0" Margin="0,0,10,0"
+                            Background="{DynamicResource SfSurface}" BorderBrush="{DynamicResource SfStroke}">
+                        <Button.ContentTemplate><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SfMuted}" FontSize="12" /></DataTemplate></Button.ContentTemplate>
+                    </Button>
+                    <TextBlock x:Name="IndexText" Text="正在读取配置…" Visibility="Collapsed" />
+                    <TextBlock Grid.Column="2" x:Name="ResultText" Margin="4,0,10,0" Text=" " Foreground="{DynamicResource SfMuted}" FontSize="12"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="3" Orientation="Horizontal">
+                        <Button x:Name="CancelFileButton" Content="取消操作" Visibility="Collapsed" Margin="0,0,8,0" MinHeight="26" Padding="8,1" Click="CancelFileClick" />
+                        <Button x:Name="PrevButton" Content="‹  上一页" Padding="8,1" Margin="0,0,5,0" MinHeight="26" IsEnabled="False" Click="PrevClick" ToolTip="上一页（Ctrl+Page Up）" />
+                        <Button x:Name="NextButton" Content="下一页  ›" Padding="8,1" MinHeight="26" IsEnabled="False" Click="NextClick" ToolTip="下一页（Ctrl+Page Down）" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Margin="12,0,12,0" ClipToBounds="True" Style="{StaticResource SfPanel}">
+              <Grid ClipToBounds="True">
+                <DataGrid x:Name="ResultsGrid" AutomationProperties.Name="文件搜索结果" BorderThickness="0"
+                          Foreground="{DynamicResource SfText}" Background="{DynamicResource SfSurface}" RowBackground="{DynamicResource SfSurface}"
+                          ColumnHeaderHeight="33"
+                          AutoGenerateColumns="False" HeadersVisibility="Column" GridLinesVisibility="None"
+                          IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" RowHeight="25"
+                          CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="True" CanUserSortColumns="True"
+                          EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                          VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True"
+                          Sorting="SortResults" MouseDoubleClick="RowDoubleClick" PreviewMouseRightButtonDown="SelectOnRightClick"
+                          SelectionChanged="ResultsSelectionChanged">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn x:Name="NameColumn" Header="名称" SortMemberPath="Name" Width="2*" MinWidth="145">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate DataType="{x:Type local:DisplayRow}">
+                                    <DockPanel LastChildFill="True" Margin="9,0,6,0">
+                                        <local:ResultIcon EntryRow="{Binding}" DockPanel.Dock="Left" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                   ToolTip="{Binding Name}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="路径" Binding="{Binding Parent}" ElementStyle="{StaticResource SfCellText}" SortMemberPath="ParentPath" Width="3*" MinWidth="125" />
+                        <DataGridTextColumn Header="大小" Binding="{Binding Size}" ElementStyle="{StaticResource SfNumericCell}" SortMemberPath="Size" Width="94" MinWidth="60" />
+                        <DataGridTextColumn Header="修改时间" Binding="{Binding Modified}" ElementStyle="{StaticResource SfCellText}" SortMemberPath="Modified" Width="148" MinWidth="120" />
+                        <DataGridTextColumn x:Name="CreatedColumn" Header="创建时间" Binding="{Binding Created}" ElementStyle="{StaticResource SfCellText}" SortMemberPath="Created" Width="148" MinWidth="120" Visibility="Collapsed" />
+                        <DataGridTextColumn x:Name="ExtensionColumn" Header="类型" Binding="{Binding Type}" ElementStyle="{StaticResource SfCellText}" SortMemberPath="Extension" Width="85" MinWidth="58" Visibility="Collapsed" />
+                    </DataGrid.Columns>
+                    <DataGrid.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="打开" Click="OpenClick" />
+                            <MenuItem Header="打开所在文件夹" Click="OpenParentClick" />
+                            <MenuItem Header="在资源管理器中定位" Click="RevealClick" />
+                            <Separator />
+                            <MenuItem Header="复制完整路径" Click="CopyPathClick" />
+                            <MenuItem Header="复制文件名" Click="CopyNameClick" />
+                            <MenuItem Header="在此目录中搜索" Click="SearchFolderClick" />
+                        </ContextMenu>
+                    </DataGrid.ContextMenu>
+                </DataGrid>
+                <Border x:Name="Welcome" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="18,42,18,12" Padding="19,16"
+                        MaxWidth="430" Style="{StaticResource SfPanel}" Background="{DynamicResource SfSubtle}">
+                    <StackPanel>
+                        <TextBlock Text="从添加索引目录开始" FontSize="20" FontWeight="SemiBold" />
+                        <TextBlock Margin="0,6,0,12" Style="{StaticResource SfMutedText}"
+                                   Text="ScopeFind 只查你选定的位置。每个目录可单独设置递归深度、排除子目录和文件筛选规则。" />
+                        <Button Content="添加索引目录…" Style="{DynamicResource AccentButtonStyle}" HorizontalAlignment="Left" Padding="10,3" Click="FolderOptionsClick" />
+                    </StackPanel>
+                </Border>
+                <StackPanel x:Name="EmptyResults" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16,33,16,0"
+                            IsHitTestVisible="False" Visibility="Collapsed">
+                    <TextBlock Text="&#xE721;" Style="{StaticResource SfGlyph}" Foreground="{DynamicResource SfAccent}" FontSize="24" HorizontalAlignment="Center" />
+                    <TextBlock Text="没有匹配项" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,7,0,3" />
+                    <TextBlock Text="试试更短的关键词，或检查当前过滤器和索引范围。" Style="{StaticResource SfMutedText}" TextAlignment="Center" />
+                </StackPanel>
+              </Grid>
+            </Border>
+        </DockPanel>
+
+        <Popup x:Name="RecentPopup" PlacementTarget="{Binding ElementName=SearchBox}" Placement="Bottom"
+               StaysOpen="True" AllowsTransparency="True" PopupAnimation="None" HorizontalOffset="0" VerticalOffset="4">
+            <Border Margin="8" Width="{Binding ActualWidth, ElementName=SearchBox}" MaxHeight="440"
+                    Background="{DynamicResource SfSurface}" BorderBrush="{DynamicResource SfStroke}" BorderThickness="1" CornerRadius="8">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.28" Color="Black" />
+                </Border.Effect>
+                <DockPanel Margin="0,6">
+                    <TextBlock DockPanel.Dock="Top" Text="最近搜索" FontSize="12" FontWeight="SemiBold"
+                               Foreground="{DynamicResource SfMuted}" Margin="16,4,16,6" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="360">
+                        <StackPanel>
+                            <TextBlock x:Name="RecentEmpty" Text="还没有最近搜索。确认搜索后会出现在这里。" Visibility="Collapsed"
+                                       Style="{StaticResource SfMutedText}" FontSize="12" Margin="16,6,16,10" />
+                            <ItemsControl x:Name="RecentList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource RecentItem}" Click="RecentItemClick" ToolTip="{Binding Text}">
+                                            <DockPanel LastChildFill="True">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding When}" Foreground="{DynamicResource SfMuted}"
+                                                           FontSize="11" Margin="14,0,0,0" VerticalAlignment="Center" />
+                                                <TextBlock DockPanel.Dock="Left" Text="&#xE81C;" Style="{StaticResource SfGlyph}"
+                                                           FontSize="12" Foreground="{DynamicResource SfMuted}" Margin="0,0,9,0" />
+                                                <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <StackPanel x:Name="RecentHistoryOff" Visibility="Collapsed" Margin="16,2,16,8">
+                                <TextBlock Text="搜索历史已关闭，最近项只保留到本次会话结束。" Style="{StaticResource SfMutedText}" FontSize="12" />
+                                <Button Content="在设置中开启搜索历史…" Click="OpenHistoryOptionsClick" HorizontalAlignment="Left" Padding="8,2" Margin="0,7,0,0" />
+                            </StackPanel>
+                            <Border x:Name="RecentSeparator" Height="1" Background="{DynamicResource SfStroke}" Margin="12,5" Visibility="Collapsed" />
+                            <Button x:Name="RecentHistoryAll" Content="查找全部搜索历史…" Style="{StaticResource RecentItem}"
+                                    HorizontalContentAlignment="Center" Click="HistoryClick" Visibility="Collapsed" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Popup>
+
+        <Popup x:Name="SyntaxPopup" PlacementTarget="{Binding ElementName=SyntaxHelpButton}" Placement="Bottom"
+               StaysOpen="True" AllowsTransparency="True" PopupAnimation="None" HorizontalOffset="-584" VerticalOffset="4">
+            <Border Margin="8" Width="620" MaxHeight="560" Background="{DynamicResource SfSurface}"
+                    BorderBrush="{DynamicResource SfStroke}" BorderThickness="1" CornerRadius="8">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.3" Color="Black" />
+                </Border.Effect>
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource SfStroke}" BorderThickness="0,0,0,1" Padding="18,14,18,12">
+                        <StackPanel>
+                            <TextBlock Text="搜索语法" FontSize="17" FontWeight="SemiBold" />
+                            <TextBlock Text="组合关键词、运算符和字段，缩小搜索范围。点击空白处或按 Esc 关闭。"
+                                       Style="{StaticResource SfMutedText}" FontSize="12" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource SfStroke}" BorderThickness="0,1,0,0" Padding="14,9">
+                        <Button Content="知道了" HorizontalAlignment="Right" MinWidth="76" Padding="12,3" Click="CloseSyntaxClick" />
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="430" Padding="18,14,18,4">
+                        <local:SyntaxHelpView />
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Popup>
+    </Grid>
 </Window>

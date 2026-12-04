@@ -68,7 +68,7 @@ scope-find — manager.sh（本项目所有命令的唯一来源）
 
 命令：
   build        构建解决方案（Debug；--configuration Release 出 Release）
-  dev          构建 Debug 并启动窗口
+  dev          构建 Debug 并启动窗口（本仓库实例先请求正常退出）
   run          启动已构建的应用（没有构建产物时先构建）
   start        同 run（后台启动并记录 .runtime/app.json）
   stop         请求应用正常退出并等待最多 30 秒（绝不强杀）
@@ -76,7 +76,7 @@ scope-find — manager.sh（本项目所有命令的唯一来源）
   status       查看是否在运行（pid、exe、启动时间）
   test         dotnet test
   verify       交付前总检：test + 严格编译（warnaserror）+ check-docs
-  package      出包到 dist/dev（Debug 调试包）与 dist/release（unpack/ + 免安装 zip + SHA256SUMS）
+  package      出包到 dist/dev 与 dist/release（本仓库实例先请求正常退出）
   clean        清理 bin/obj、dist/、.runtime/staging
   doctor       检查 .NET SDK / PowerShell / 目标框架
   check-docs   文档体系机械体检（同 sh check-docs.sh）

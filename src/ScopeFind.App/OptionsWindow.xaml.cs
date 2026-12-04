@@ -38,6 +38,7 @@ public partial class OptionsWindow : Window
         this.clearHistory = clearHistory;
         indexStatus = status;
         InitializeComponent();
+        Appearance.PrepareDialog(this);
         DatabaseBox.Text = databaseFile;
         RootsList.ItemsSource = folders;
         var desktop = settings.Desktop ?? DesktopSettings.Default;

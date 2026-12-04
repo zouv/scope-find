@@ -114,14 +114,67 @@ function Get-RunningAppProcesses {
     })
 }
 
-function Assert-WorkspaceAppStopped {
+# Ask one workspace instance to exit through the same named pipe that stop.bat uses.
+# Returns Accepted, Rejected (busy/dialog), Unreachable, NoReply, or Exited. Never kills.
+function Request-AppExit([System.Diagnostics.Process]$Process, [int]$TimeoutMilliseconds = 4000) {
+    try { if ($Process.HasExited) { return 'Exited' } } catch { return 'Unreachable' }
+    try { $ticks = $Process.StartTime.ToUniversalTime().Ticks.ToString([Globalization.CultureInfo]::InvariantCulture) }
+    catch { return 'Unreachable' }
+    $name = "$AppName.Exit.$($Process.Id).$ticks"
+    $client = New-Object IO.Pipes.NamedPipeClientStream -ArgumentList @('.', $name, [IO.Pipes.PipeDirection]::InOut, [IO.Pipes.PipeOptions]::Asynchronous)
+    try {
+        $client.Connect($TimeoutMilliseconds)
+        $client.WriteByte(1)
+        $reply = New-Object byte[] 1
+        $read = $client.ReadAsync($reply, 0, 1)
+        if (-not $read.Wait($TimeoutMilliseconds) -or $read.Result -ne 1) { return 'NoReply' }
+        if ($reply[0] -eq 1) { return 'Accepted' }
+        return 'Rejected'
+    } catch {
+        return 'Unreachable'
+    } finally { $client.Dispose() }
+}
+
+# dev.bat / package.bat must replace files that a running instance may lock. Ask every
+# instance whose exe lives in this checkout to exit normally, then wait; never force-kill.
+function Stop-WorkspaceApps([int]$TimeoutSeconds = 30) {
     $processes = @(Get-RunningAppProcesses)
     if ($processes.Count -eq 0) { return }
+    Write-Step "Requesting $AppName instance(s) from this workspace to exit (never force-killed)"
+    $refused = @()
     foreach ($process in $processes) {
-        Write-Host ("       PID {0}  {1}" -f $process.Id, $process.Path)
+        Write-Info ("PID {0}  {1}" -f $process.Id, $process.Path)
+        $result = Request-AppExit $process
+        if ($result -eq 'Rejected') {
+            $refused += $process.Id
+            Write-Warn "PID $($process.Id) is busy or has a dialog open; it refused to exit."
+        }
+        elseif ($result -eq 'Unreachable') { Write-Warn "PID $($process.Id) did not accept an exit request." }
+        elseif ($result -eq 'NoReply') { Write-Warn "PID $($process.Id) did not reply; waiting for it to finish exiting." }
         $process.Dispose()
     }
-    throw "$AppName is running from this workspace. Close it normally, or use sh manager.sh stop for a managed run."
+    if ($refused.Count -gt 0) {
+        Start-Sleep -Milliseconds 500
+        $blocked = @(Get-RunningAppProcesses | Where-Object { $refused -contains $_.Id })
+        if ($blocked.Count -gt 0) {
+            $details = ($blocked | ForEach-Object { "PID $($_.Id)" }) -join ', '
+            foreach ($process in $blocked) { $process.Dispose() }
+            throw "$AppName refused to exit ($details): finish the open dialog or close the app manually, then retry. This script never force-kills."
+        }
+    }
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ($true) {
+        $remaining = @(Get-RunningAppProcesses)
+        if ($remaining.Count -eq 0) { break }
+        if ((Get-Date) -ge $deadline) {
+            $details = ($remaining | ForEach-Object { "PID $($_.Id) $($_.Path)" }) -join '; '
+            foreach ($process in $remaining) { $process.Dispose() }
+            throw "$AppName is still running ($details). Use File > Exit or the tray Exit command, then retry. This script never force-kills."
+        }
+        foreach ($process in $remaining) { $process.Dispose() }
+        Start-Sleep -Milliseconds 200
+    }
+    Write-Ok "Running $AppName instance(s) closed."
 }
 
 function Get-GitSha {

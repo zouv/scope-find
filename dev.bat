@@ -4,13 +4,19 @@ setlocal EnableExtensions
 
 rem ============================================================
 rem  ScopeFind - Dev: run scripts/dev.ps1
-rem  A managed app instance is asked to close normally before rebuilding.
+rem  Any app instance from this repository is asked to exit normally first.
 rem  Pure PowerShell entry; no Git Bash required.
 rem  Mirrors: sh manager.sh dev
 rem ============================================================
 
 pushd "%~dp0"
 if errorlevel 1 exit /b 1
+
+where dotnet >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] .NET SDK is required. Install the .NET 10 SDK first.
+    popd & exit /b 1
+)
 
 where pwsh >nul 2>&1
 if errorlevel 1 goto :TryWindowsPowerShell
@@ -42,5 +48,6 @@ exit /b 1
 :Fail
 echo.
 echo [FAILED] dev failed ^(exit code %RC%^).
+echo Check the messages above, then press any key to close this window.
 if not "%SCOPE_FIND_NO_PAUSE%"=="1" pause
 exit /b %RC%

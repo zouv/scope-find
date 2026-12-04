@@ -1,14 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Threading;
-using ScopeFind.Core;
 using ScopeFind.Core.Configuration;
 using ScopeFind.Core.Indexing;
 using ScopeFind.Core.Search;
@@ -27,6 +31,7 @@ public partial class MainWindow : Window
     private SearchPreferences preferences = SearchPreferences.Empty;
     private SearchOptions options = new();
     private IReadOnlyList<HistoryItem> history = [];
+    private readonly List<HistoryItem> sessionRecent = [];
     private IReadOnlyDictionary<string, SearchMacro> macros = new Dictionary<string, SearchMacro>();
     private IReadOnlyList<SearchChoice> choices = [];
     private SearchRequest? lastRequest;
@@ -236,10 +241,15 @@ public partial class MainWindow : Window
             }
             var selected = (ResultsGrid.SelectedItem as DisplayRow)?.Entry.FullPath;
             var items = page.Entries.Select(e => new DisplayRow(e, icons)).ToArray();
-            ResultsGrid.ItemsSource = items;
-            if (selected is not null)
-                ResultsGrid.SelectedItem = items.FirstOrDefault(i => i.Entry.FullPath.Equals(selected, StringComparison.OrdinalIgnoreCase));
-            if (restoreFocusToRows && items.Length > 0) SelectFirstRow();
+            suppressHistory = true;
+            try
+            {
+                ResultsGrid.ItemsSource = items;
+                if (selected is not null)
+                    ResultsGrid.SelectedItem = items.FirstOrDefault(i => i.Entry.FullPath.Equals(selected, StringComparison.OrdinalIgnoreCase));
+                if (restoreFocusToRows && items.Length > 0) SelectFirstRow();
+            }
+            finally { suppressHistory = false; }
             restoreFocusToRows = false;
             lastRequest = query;
             UpdateWelcome();
@@ -247,14 +257,12 @@ public partial class MainWindow : Window
             NextButton.IsEnabled = page.HasMore && offset <= int.MaxValue - settings.ResultLimit;
             SetResult(items.Length == 0 ? $"0 项 · {page.Elapsed.TotalMilliseconds:0} ms" :
                 $"第 {offset + 1L:N0}–{offset + (long)items.Length:N0} 项{(page.HasMore ? " · 还有结果" : "")} · {page.Elapsed.TotalMilliseconds:0} ms");
-            CommitPendingHistory(query);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested || closing) { }
         catch (Exception ex)
         {
             if (closing || cancel.IsCancellationRequested) return;
             ClearResults();
-            pendingHistory = null;
             UpdateWelcome();
             SetResult(ex is QuerySyntaxException ? ex.Message : "无法完成搜索", ex.Message);
         }
@@ -302,7 +310,6 @@ public partial class MainWindow : Window
         ResultsGrid.RowHeight = desktop.CompactRows ? 25 : 32;
         SearchNowButton.Visibility = desktop.LiveSearch ? Visibility.Collapsed : Visibility.Visible;
         SetShortcutHints();
-        UpdateHistoryControls();
         UpdateQueryHint();
         UpdateWelcome();
         UpdateSortMark();
@@ -384,6 +391,12 @@ public partial class MainWindow : Window
     {
         var modifiers = Keyboard.Modifiers;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.Escape && (RecentPopup.IsOpen || SyntaxPopup.IsOpen))
+        {
+            RecentPopup.IsOpen = SyntaxPopup.IsOpen = false;
+            e.Handled = true;
+            return;
+        }
         if ((key is Key.Escape or Key.Enter or Key.Down or Key.Up or Key.Left or Key.Right) &&
             (MainMenu.IsKeyboardFocusWithin || MainMenu.Items.OfType<MenuItem>().Any(item => item.IsSubmenuOpen))) return;
         if (shortcuts.TryGetAction(modifiers, key, out var command))
@@ -434,17 +447,150 @@ public partial class MainWindow : Window
         if (ResultsGrid.ItemContainerGenerator.ContainerFromIndex(0) is DataGridRow row) row.Focus();
     }
 
+    private void AppMenuClick(object sender, RoutedEventArgs e)
+    {
+        if (AppMenuButton.ContextMenu is not { } menu) return;
+        menu.PlacementTarget = AppMenuButton;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void MinimizeClick(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void MaximizeClick(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void CloseClick(object sender, RoutedEventArgs e) => Close();
+
+    private void AppMenuClosed(object sender, RoutedEventArgs e)
+    {
+        // The icon button would otherwise keep the accent focus ring after the menu closes.
+        if (!closing && IsActive && IsVisible) SearchBox.Focus();
+    }
+
+    private void WindowPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (RecentButton.IsMouseOver || SyntaxHelpButton.IsMouseOver) return;
+        ClosePopups();
+    }
+
+    private void WindowDeactivated(object sender, EventArgs e) => ClosePopups();
+
+    private void ClosePopups()
+    {
+        if (RecentPopup is null) return;
+        RecentPopup.IsOpen = SyntaxPopup.IsOpen = false;
+    }
+
+    // Popups are separate top-level windows; they do not follow the owner when it moves.
+    protected override void OnLocationChanged(EventArgs e)
+    {
+        base.OnLocationChanged(e);
+        ClosePopups();
+    }
+
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+        if (IsLoaded) ClosePopups();
+    }
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        UpdateMaximizeVisual();
+    }
+
+    private void UpdateMaximizeVisual()
+    {
+        if (MaximizeGlyph is null) return;
+        var maximized = WindowState == WindowState.Maximized;
+        MaximizeGlyph.Text = maximized ? "" : "";
+        var label = maximized ? "还原" : "最大化";
+        MaximizeButton.ToolTip = label;
+        AutomationProperties.SetName(MaximizeButton, label);
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        var hwnd = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(hwnd)?.AddHook(WindowProc);
+    }
+
+    // WindowStyle=None drops the system work-area clamp on maximise. Keep the window
+    // inside the monitor work area instead of covering the taskbar.
+    private static IntPtr WindowProc(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message != WmGetMinMaxInfo) return IntPtr.Zero;
+        var monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
+        if (monitor == IntPtr.Zero) return IntPtr.Zero;
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(monitor, ref info)) return IntPtr.Zero;
+        var mmi = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+        var work = info.Work;
+        var bounds = info.Monitor;
+        mmi.MaxPosition.X = Math.Abs(work.Left - bounds.Left);
+        mmi.MaxPosition.Y = Math.Abs(work.Top - bounds.Top);
+        mmi.MaxSize.X = Math.Abs(work.Right - work.Left);
+        mmi.MaxSize.Y = Math.Abs(work.Bottom - work.Top);
+        Marshal.StructureToPtr(mmi, lParam, true);
+        handled = true;
+        return IntPtr.Zero;
+    }
+
     private void ExitClick(object sender, RoutedEventArgs e) => RequestExit();
     private void ClearClick(object sender, RoutedEventArgs e) => SetQuery("", options);
     private void FocusSearchClick(object sender, RoutedEventArgs e) { SearchBox.Focus(); SearchBox.SelectAll(); }
-    private void SyntaxClick(object sender, RoutedEventArgs e) => MessageBox.Show(this,
-        "空格=同时满足；|=或；!=排除；< >=分组；双引号=短语；* 和 ? 默认匹配全名。\n\n" +
-        "合同 ext:pdf;docx  ｜  <预算|财务> !*.tmp  ｜  size:>1gb  ｜  dm:last7days  ｜  dc:2026-11\n" +
-        "parent:\"C:\\Docs\"（直接子项）、under:\"C:\\Docs\"（整棵子树）、file:、folder:、attrib:h、dupe:、sizedupe:。\n" +
-        "可用 path:、case:、ww:、wfn:、regex:、startwith:、endwith:、count:。重复名称或大小不代表内容相同。\n\n" +
-        "只查索引中的文件名和元数据，不读取正文。", "ScopeFind 搜索语法", MessageBoxButton.OK);
+
+    private void SyntaxClick(object sender, RoutedEventArgs e)
+    {
+        if (SyntaxPopup.IsOpen) { SyntaxPopup.IsOpen = false; return; }
+        RecentPopup.IsOpen = false;
+        SyntaxPopup.IsOpen = true;
+    }
+
+    private void CloseSyntaxClick(object sender, RoutedEventArgs e) => SyntaxPopup.IsOpen = false;
+
+    private void OpenHistoryOptionsClick(object sender, RoutedEventArgs e)
+    {
+        RecentPopup.IsOpen = false;
+        ShowOptions(OptionsPage.History);
+    }
+
     private void AboutClick(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
     private void Warn(string message) => MessageBox.Show(this, message, "ScopeFind", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+    private const int WmGetMinMaxInfo = 0x0024;
+    private const uint MonitorDefaultToNearest = 0x00000002;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MinMaxInfo
+    {
+        public NativePoint Reserved, MaxSize, MaxPosition, MinTrackSize, MaxTrackSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        public int Size;
+        public NativeRect Monitor;
+        public NativeRect Work;
+        public uint Flags;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
     protected override void OnClosing(CancelEventArgs e)
     {

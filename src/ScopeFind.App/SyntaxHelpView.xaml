@@ -1,0 +1,136 @@
+<UserControl x:Class="ScopeFind.App.SyntaxHelpView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="SyntaxSectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource SfText}" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style x:Key="SyntaxCode" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Microsoft YaHei UI" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="SyntaxDesc" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource SfMuted}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="SyntaxChip" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource SfBase}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SfStroke}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="7,2" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+        </Style>
+        <Style x:Key="SyntaxRow" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+        <Style x:Key="SyntaxGroup" TargetType="Border" BasedOn="{StaticResource SfPanel}">
+            <Setter Property="Background" Value="{DynamicResource SfSubtle}" />
+            <Setter Property="Padding" Value="13,10,10,5" />
+            <Setter Property="Margin" Value="0,0,0,16" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="基本运算符" Style="{StaticResource SyntaxSectionTitle}" />
+        <Border Style="{StaticResource SyntaxGroup}">
+            <StackPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="150"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="空格" Foreground="{DynamicResource SfSyntaxKey}" /></TextBlock></Border>
+                    <TextBlock Text="同时满足多个关键词（AND）" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="150"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="|" Foreground="{DynamicResource SfSyntaxOp}" /></TextBlock></Border>
+                    <TextBlock Text="任一条件满足即可（OR）" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="150"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="!" Foreground="{DynamicResource SfSyntaxOp}" /></TextBlock></Border>
+                    <TextBlock Text="排除条件，例如 !*.tmp" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="150"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="&lt; &gt;" Foreground="{DynamicResource SfSyntaxOp}" /></TextBlock></Border>
+                    <TextBlock Text="显式分组，控制条件的组合范围" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="150"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="&quot;…&quot;" Foreground="{DynamicResource SfSyntaxOp}" /></TextBlock></Border>
+                    <TextBlock Text="完整短语匹配，保留空格与符号" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="150"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="*" Foreground="{DynamicResource SfSyntaxOp}" /><Run Text="  " /><Run Text="?" Foreground="{DynamicResource SfSyntaxOp}" /></TextBlock></Border>
+                    <TextBlock Text="通配符；默认匹配完整名称" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="常用示例" Style="{StaticResource SyntaxSectionTitle}" />
+        <Border Style="{StaticResource SyntaxGroup}">
+            <StackPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="220"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="合同 " Foreground="{DynamicResource SfSyntaxValue}" /><Run Text="ext:" Foreground="{DynamicResource SfSyntaxKey}" /><Run Text="pdf;docx" Foreground="{DynamicResource SfSyntaxValue}" /></TextBlock></Border>
+                    <TextBlock Text="名称含“合同”，扩展名为 PDF 或 DOCX" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="220"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="&lt;" Foreground="{DynamicResource SfSyntaxOp}" /><Run Text="预算" Foreground="{DynamicResource SfSyntaxValue}" /><Run Text="|" Foreground="{DynamicResource SfSyntaxOp}" /><Run Text="财务" Foreground="{DynamicResource SfSyntaxValue}" /><Run Text="&gt;" Foreground="{DynamicResource SfSyntaxOp}" /><Run Text=" " /><Run Text="!*" Foreground="{DynamicResource SfSyntaxOp}" /><Run Text=".tmp" Foreground="{DynamicResource SfSyntaxValue}" /></TextBlock></Border>
+                    <TextBlock Text="含“预算”或“财务”，排除临时文件" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="220"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="size:" Foreground="{DynamicResource SfSyntaxKey}" /><Run Text="&gt;1gb" Foreground="{DynamicResource SfSyntaxValue}" /></TextBlock></Border>
+                    <TextBlock Text="大于 1 GB 的文件" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="220"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="dm:" Foreground="{DynamicResource SfSyntaxKey}" /><Run Text="last7days" Foreground="{DynamicResource SfSyntaxValue}" /></TextBlock></Border>
+                    <TextBlock Text="最近 7 天修改过的项目" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="220"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="dc:" Foreground="{DynamicResource SfSyntaxKey}" /><Run Text="2026-11" Foreground="{DynamicResource SfSyntaxValue}" /></TextBlock></Border>
+                    <TextBlock Text="2026 年 11 月创建的项目" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="220"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="parent:" Foreground="{DynamicResource SfSyntaxKey}" /><Run Text="&quot;C:\Docs&quot;" Foreground="{DynamicResource SfSyntaxValue}" /></TextBlock></Border>
+                    <TextBlock Text="仅直接子项；under: 匹配整棵子树" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="字段速查" Style="{StaticResource SyntaxSectionTitle}" />
+        <Border Style="{StaticResource SyntaxGroup}">
+            <StackPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="220"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="ext:" Foreground="{DynamicResource SfSyntaxKey}" /><Run Text="pdf;docx" Foreground="{DynamicResource SfSyntaxValue}" /></TextBlock></Border>
+                    <TextBlock Text="按扩展名筛选，多项用分号分隔" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="220"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="file:" Foreground="{DynamicResource SfSyntaxKey}" /><Run Text=" / " Foreground="{DynamicResource SfMuted}" /><Run Text="folder:" Foreground="{DynamicResource SfSyntaxKey}" /></TextBlock></Border>
+                    <TextBlock Text="仅文件 / 仅文件夹" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="220"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="attrib:" Foreground="{DynamicResource SfSyntaxKey}" /><Run Text="h" Foreground="{DynamicResource SfSyntaxValue}" /><Run Text=" / " Foreground="{DynamicResource SfMuted}" /><Run Text="dupe:" Foreground="{DynamicResource SfSyntaxKey}" /></TextBlock></Border>
+                    <TextBlock Text="文件属性、重名项；sizedupe: 找相同大小" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="220"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="path:" Foreground="{DynamicResource SfSyntaxKey}" /><Run Text="src" Foreground="{DynamicResource SfSyntaxValue}" /><Run Text=" / " Foreground="{DynamicResource SfMuted}" /><Run Text="case:" Foreground="{DynamicResource SfSyntaxKey}" /></TextBlock></Border>
+                    <TextBlock Text="匹配完整路径、区分大小写" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="220"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="regex:" Foreground="{DynamicResource SfSyntaxKey}" /><Run Text=" / " Foreground="{DynamicResource SfMuted}" /><Run Text="startwith:" Foreground="{DynamicResource SfSyntaxKey}" /><Run Text=" / " Foreground="{DynamicResource SfMuted}" /><Run Text="endwith:" Foreground="{DynamicResource SfSyntaxKey}" /></TextBlock></Border>
+                    <TextBlock Text="正则、前缀、后缀匹配" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource SyntaxRow}">
+                    <Border Style="{StaticResource SyntaxChip}" Width="220"><TextBlock Style="{StaticResource SyntaxCode}"><Run Text="ww:" Foreground="{DynamicResource SfSyntaxKey}" /><Run Text=" / " Foreground="{DynamicResource SfMuted}" /><Run Text="wfn:" Foreground="{DynamicResource SfSyntaxKey}" /><Run Text=" / " Foreground="{DynamicResource SfMuted}" /><Run Text="count:" Foreground="{DynamicResource SfSyntaxKey}" /></TextBlock></Border>
+                    <TextBlock Text="完整单词、完整名称、结果数量上限" Style="{StaticResource SyntaxDesc}" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Background="{DynamicResource SfAccentWash}" CornerRadius="5" Padding="11,7">
+            <TextBlock Text="只查索引中的文件名和元数据，不读取正文。重复名称或相同大小不代表内容相同。"
+                       Foreground="{DynamicResource SfAccentOnWash}" FontSize="12" TextWrapping="Wrap" />
+        </Border>
+    </StackPanel>
+</UserControl>

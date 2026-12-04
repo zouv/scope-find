@@ -143,8 +143,8 @@
                             <StackPanel x:Name="HistoryPage" Visibility="Collapsed">
                                 <Border Style="{StaticResource Field}"><StackPanel>
                                     <TextBlock Text="搜索记录" Style="{StaticResource PageSection}" />
-                                    <CheckBox x:Name="HistoryToggle" Content="在本机保存已确认的搜索" Style="{DynamicResource SfOptionCheck}" />
-                                    <TextBlock Text="记录通过 Enter、搜索按钮或打开结果确认的查询，不会记录每次打字。关闭此选项不会自动删除既有历史。" Style="{StaticResource SfMutedText}" />
+                                    <CheckBox x:Name="HistoryToggle" Content="在本机保存选择了结果的搜索" Style="{DynamicResource SfOptionCheck}" />
+                                    <TextBlock Text="在结果列表中选择文件后记录当前查询；只输入或浏览结果不会记录。关闭此选项不会自动删除既有历史。" Style="{StaticResource SfMutedText}" />
                                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                         <Label Target="{Binding ElementName=DaysBox}" Content="保留天数" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Padding="0,0,9,0" />
                                         <TextBox x:Name="DaysBox" Width="64" MaxLength="4" VerticalContentAlignment="Center" />

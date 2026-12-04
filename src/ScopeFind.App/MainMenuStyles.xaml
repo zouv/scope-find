@@ -55,9 +55,9 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="Role" Value="TopLevelHeader">
-                            <Setter TargetName="Row" Property="Padding" Value="9,2" />
-                            <Setter TargetName="Row" Property="Margin" Value="0,1" />
-                            <Setter TargetName="Row" Property="MinHeight" Value="24" />
+                            <Setter TargetName="Row" Property="Padding" Value="8,1" />
+                            <Setter TargetName="Row" Property="Margin" Value="0,0" />
+                            <Setter TargetName="Row" Property="MinHeight" Value="22" />
                             <Setter TargetName="Leading" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="Gesture" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="PART_Popup" Property="Placement" Value="Bottom" />

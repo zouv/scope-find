@@ -10,7 +10,6 @@
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
             <Setter Property="Foreground" Value="{DynamicResource SfText}" />
-            <EventSetter Event="Loaded" Handler="ApplyWindowCaption" />
             <Setter Property="Icon" Value="pack://application:,,,/ScopeFind;component/Assets/ScopeFind.ico" />
             <Setter Property="Background" Value="{DynamicResource SfBase}" />
         </Style>

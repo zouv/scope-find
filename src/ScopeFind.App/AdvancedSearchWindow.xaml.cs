@@ -18,6 +18,7 @@ public partial class AdvancedSearchWindow : Window
         this.options = options;
         this.macros = macros;
         InitializeComponent();
+        Appearance.PrepareDialog(this);
         Loaded += (_, _) => AllBox.Focus();
     }
 

@@ -102,7 +102,6 @@ public partial class MainWindow
             if (prior.RecordHistory != desktop.RecordHistory || prior.History != desktop.History)
             {
                 history = [];
-                pendingHistory = null;
                 try
                 {
                     var updated = prior.History != desktop.History
@@ -172,18 +171,18 @@ public partial class MainWindow
     {
         if (historyClearing || saving || closing) throw new InvalidOperationException("当前忙，请稍后重试。");
         historyClearing = true;
-        try { await Task.Run(preferenceStore.ClearHistory); history = []; pendingHistory = null; }
+        try { await Task.Run(preferenceStore.ClearHistory); history = []; sessionRecent.Clear(); }
         finally { historyClearing = false; }
     }
 
     private void SetShortcutHints()
     {
         Set(FocusSearchMenu, DesktopAction.FocusSearch);
-        Set(OptionsMenu, DesktopAction.Options);
         Set(AdvancedMenu, DesktopAction.AdvancedSearch);
         Set(HistoryMenu, DesktopAction.History);
         Set(RefreshMenu, DesktopAction.Refresh);
-        OptionsButton.ToolTip = OptionsMenu.InputGestureText.Length == 0 ? "打开选项" : $"打开选项（{OptionsMenu.InputGestureText}）";
+        if (AppMenuButton.ContextMenu?.Items.Count > 0 && AppMenuButton.ContextMenu.Items[0] is MenuItem options)
+            options.InputGestureText = shortcuts.Label(DesktopAction.Options);
         void Set(MenuItem item, DesktopAction action) => item.InputGestureText = shortcuts.Label(action);
     }
 

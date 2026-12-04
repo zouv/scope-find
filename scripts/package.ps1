@@ -3,8 +3,8 @@ param()
 . (Join-Path $PSScriptRoot '_common.ps1')
 . (Join-Path $PSScriptRoot 'PackageTransaction.ps1')
 
-# A running instance can lock the build output. Do not close any app automatically.
-Assert-WorkspaceAppStopped
+# A running instance can lock the build output. Ask it to exit normally; never force-kill.
+Stop-WorkspaceApps
 
 $runtime = 'win-x64'
 $version = Get-AppVersion

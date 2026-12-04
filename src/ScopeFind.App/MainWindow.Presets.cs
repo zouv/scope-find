@@ -1,8 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using ScopeFind.Core.Configuration;
 using ScopeFind.Core.Search;
 
@@ -10,7 +11,7 @@ namespace ScopeFind.App;
 
 public partial class MainWindow
 {
-    private string? pendingHistory;
+    private bool suppressHistory;
 
     private void RebuildChoices()
     {
@@ -36,7 +37,6 @@ public partial class MainWindow
             BookmarksMenu.Items.Add(menu);
         }
         BookmarksMenu.IsEnabled = preferences.Bookmarks.Count > 0;
-        UpdateHistoryControls();
     }
 
     private static string EscapeMenu(string text) => text.Replace("_", "__");
@@ -84,28 +84,36 @@ public partial class MainWindow
     private async void ToggleHistoryClick(object sender, RoutedEventArgs e) => await SaveFromMenuAsync(settings with
     { Desktop = desktop with { RecordHistory = RecordHistoryMenu.IsChecked } });
 
-    private void UpdateHistoryControls() => HistoryButton.IsEnabled = desktop.RecordHistory;
-
     private void CommitSearch()
     {
         var changed = !string.Equals(activeSearchText, SearchBox.Text, StringComparison.Ordinal);
         activeSearchText = SearchBox.Text;
         UpdateQueryHint();
-        pendingHistory = desktop.RecordHistory ? activeSearchText : null;
         if (changed) ResetPage();
-        else if (lastRequest is { } request && request == CurrentRequest()) CommitPendingHistory(request);
-        else QueueSearch(immediate: true);
+        else if (lastRequest is not { } request || request != CurrentRequest()) QueueSearch(immediate: true);
     }
 
-    private void CommitPendingHistory(SearchRequest request)
+    // Live search rarely ends with Enter. Selecting a result is the point where the
+    // query proved useful, so that is when the session/history entry is recorded.
+    private void ResultsSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (pendingHistory == request.Text) RememberSearch();
-        pendingHistory = null;
+        if (suppressHistory || ResultsGrid.SelectedItems.Count == 0) return;
+        RememberSearch();
+    }
+
+    private void RememberSession(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        sessionRecent.RemoveAll(item => string.Equals(item.Text, text, StringComparison.Ordinal));
+        sessionRecent.Insert(0, new HistoryItem(text, DateTime.UtcNow));
+        if (sessionRecent.Count > 20) sessionRecent.RemoveRange(20, sessionRecent.Count - 20);
     }
 
     private void RememberSearch()
     {
-        if (!desktop.RecordHistory || historyClearing || saving || lastRequest is not { } query) return;
+        if (historyClearing || saving || lastRequest is not { } query) return;
+        RememberSession(query.Text);
+        if (!desktop.RecordHistory) return;
         try
         {
             if (history.Count > 0 && history[0].Text == query.Text && DateTime.UtcNow - history[0].UsedUtc < TimeSpan.FromMinutes(1)) return;
@@ -117,6 +125,7 @@ public partial class MainWindow
     private void HistoryClick(object sender, RoutedEventArgs e)
     {
         if (!initialized || closing) return;
+        RecentPopup.IsOpen = false;
         if (!desktop.RecordHistory) { Warn("搜索历史当前已关闭，可在“历史”菜单中启用。"); return; }
         var window = new HistoryWindow(history) { Owner = this };
         if (window.ShowDialog() == true) SetQuery(window.Query, options);
@@ -124,19 +133,49 @@ public partial class MainWindow
 
     private void QuickHistoryClick(object sender, RoutedEventArgs e)
     {
-        if (!desktop.RecordHistory || !initialized || closing) return;
-        var menu = new ContextMenu { PlacementTarget = HistoryButton, Placement = PlacementMode.Bottom };
-        foreach (var item in history.Take(12))
-        {
-            var entry = new MenuItem { Header = EscapeMenu(item.Text.Length > 90 ? item.Text[..90] + "…" : item.Text), ToolTip = item.Text };
-            entry.Click += (_, _) => SetQuery(item.Text, options);
-            menu.Items.Add(entry);
-        }
-        if (menu.Items.Count > 0) menu.Items.Add(new Separator());
-        var all = new MenuItem { Header = "查找全部历史…" };
-        all.Click += HistoryClick;
-        menu.Items.Add(all);
-        menu.IsOpen = true;
+        if (!initialized || closing) return;
+        if (RecentPopup.IsOpen) { RecentPopup.IsOpen = false; return; }
+        SyntaxPopup.IsOpen = false;
+        BuildRecentChoices();
+        RecentPopup.IsOpen = true;
+    }
+
+    private void BuildRecentChoices()
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var choices = new List<RecentChoice>();
+        if (desktop.RecordHistory)
+            foreach (var item in history)
+                if (seen.Add(item.Text)) choices.Add(new(item.Text, RelativeWhen(item.UsedUtc)));
+        foreach (var item in sessionRecent)
+            if (seen.Add(item.Text)) choices.Add(new(item.Text, RelativeWhen(item.UsedUtc)));
+        choices = choices.Take(12).ToList();
+        RecentList.ItemsSource = choices;
+        var empty = choices.Count == 0;
+        RecentEmpty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        RecentEmpty.Text = desktop.RecordHistory ? "还没有最近搜索。选择搜索结果后会出现在这里。" : "本次会话还没有选择过搜索结果。";
+        RecentHistoryOff.Visibility = desktop.RecordHistory ? Visibility.Collapsed : Visibility.Visible;
+        RecentSeparator.Visibility = RecentHistoryAll.Visibility =
+            desktop.RecordHistory && !empty ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static string RelativeWhen(DateTime usedUtc)
+    {
+        var utc = usedUtc.Kind == DateTimeKind.Utc ? usedUtc : usedUtc.ToUniversalTime();
+        var span = DateTime.UtcNow - utc;
+        if (span < TimeSpan.FromMinutes(1)) return "刚刚";
+        if (span < TimeSpan.FromHours(1)) return $"{(int)span.TotalMinutes} 分钟前";
+        if (span < TimeSpan.FromDays(1)) return $"{(int)span.TotalHours} 小时前";
+        if (span < TimeSpan.FromDays(30)) return $"{(int)span.TotalDays} 天前";
+        return utc.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.CurrentCulture);
+    }
+
+    private void RecentItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: RecentChoice choice }) return;
+        RecentPopup.IsOpen = false;
+        SetQuery(choice.Text, options);
+        SearchBox.Focus();
     }
 
     private async void ClearHistoryClick(object sender, RoutedEventArgs e)

@@ -76,11 +76,6 @@ public partial class App : Application
         }
     }
 
-    private void ApplyWindowCaption(object sender, EventArgs e)
-    {
-        if (sender is Window window) Appearance.UpdateCaption(window);
-    }
-
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
         base.OnSessionEnding(e);

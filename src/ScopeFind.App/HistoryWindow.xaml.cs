@@ -17,6 +17,7 @@ public partial class HistoryWindow : Window
     {
         this.items = items;
         InitializeComponent();
+        Appearance.PrepareDialog(this);
         Filter();
         Loaded += (_, _) => FindBox.Focus();
     }
