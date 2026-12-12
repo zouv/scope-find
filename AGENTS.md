@@ -110,7 +110,8 @@
 - 环境自检：`sh manager.sh doctor`（.NET SDK / PowerShell / 目标框架）
 - 测试：`sh manager.sh test`（xUnit）
 - 交付前总检：`sh manager.sh verify`（test + 严格编译 + check-docs）
-- 打包：`sh manager.sh package`（产物在 `dist/dev` 调试包与 `dist/release` 免安装包 / SHA256SUMS；本仓库实例先请求正常退出）
+- 发布资产：GitHub Release 上传正式 zip、per-user `setup.exe`（Inno Setup 6）与 `SHA256SUMS.txt`；`dist/dev` 的 debug zip 仅本地排障，不上传。
+- 打包：`sh manager.sh package`（产物在 `dist/dev` 调试包与 `dist/release` 免安装包 / setup / SHA256SUMS；本仓库实例先请求正常退出）
 - 生命周期：`sh manager.sh run|stop|status`；`stop` 只请求正常退出，超时由人处理，不强杀
 - Windows 资源管理器里双击：`dev.bat` `run.bat` `stop.bat` `build.bat` `test.bat` `verify.bat` `package.bat` `clean.bat` `ci.bat`
 

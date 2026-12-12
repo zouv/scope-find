@@ -3,7 +3,8 @@
 ## 状态快照
 
 - 状态：无进行中任务
-- 日期：2026-12-05
+- 日期：2026-12-12
+- 发布约定：GitHub Release 上传正式 zip、per-user setup.exe 与 `SHA256SUMS.txt`；`dist/dev` 的 debug zip 仅本地排障，不上传。
 
 ## 当前任务（In Progress）
 

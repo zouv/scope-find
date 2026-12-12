@@ -24,6 +24,18 @@ function Get-Sha256([string]$Path) {
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
+function Find-Iscc {
+    $candidates = @()
+    if ($env:LOCALAPPDATA) { $candidates += (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe') }
+    if (${env:ProgramFiles(x86)}) { $candidates += (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe') }
+    if ($env:ProgramFiles) { $candidates += (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe') }
+    $found = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($found) { return $found }
+    $command = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+    if ($command) { return $command.Source }
+    throw '找不到 Inno Setup 6 的 ISCC.exe。请先安装：winget install JRSoftware.InnoSetup'
+}
+
 function Write-BuildInfo([string]$Directory, [string]$Mode) {
     $sdk = (& dotnet --version 2>$null | Select-Object -First 1)
     $deployment = if ($Mode -eq 'Release') { 'self-contained' } else { 'framework-dependent' }
@@ -127,35 +139,49 @@ try {
 
     New-Item -ItemType Directory -Force -Path $devSource, $releaseUnpack, $stageDev | Out-Null
 
-    Write-Step '[1/6] Debug publish'
+    Write-Step '[1/7] Debug publish'
     Invoke-Tool 'dotnet' @('publish', $DesktopProj, '-c', 'Debug', '-o', $devSource, '--nologo')
     Write-BuildInfo $devSource 'Debug'
     Write-ReadmeText $devSource 'Debug'
     Test-PackageContents $devSource $true
 
-    Write-Step '[2/6] Release publish'
+    Write-Step '[2/7] Release publish'
     Invoke-Tool 'dotnet' @('publish', $DesktopProj, '-c', 'Release', '-r', $runtime, '--self-contained', 'true', '-o', $releaseUnpack, '--nologo')
     Get-ChildItem -LiteralPath $releaseUnpack -Recurse -File -Filter '*.pdb' | Remove-Item -Force
     Write-BuildInfo $releaseUnpack 'Release'
     Write-ReadmeText $releaseUnpack 'Release'
     Test-PackageContents $releaseUnpack $false
 
-    Write-Step '[3/6] Manifest'
+    Write-Step '[3/7] Manifest'
     Write-Manifest $releaseUnpack
 
-    Write-Step '[4/6] Zip'
+    Write-Step '[4/7] Zip'
     New-Zip $devSource $devZip $devFolder
     New-Zip $releaseUnpack $releaseZip ''
     Test-PackageZip $devSource $devZip $devFolder
     Test-PackageZip $releaseUnpack $releaseZip ''
 
-    Write-Step '[5/6] SHA256'
+    Write-Step '[5/7] Installer'
+    $releaseSetup = Join-Path $stageRelease "$AppName`_${version}_${runtime}-setup.exe"
+    $iscc = Find-Iscc
+    & $iscc "/DMyVersion=$version" "/DSourceDir=$releaseUnpack" "/DOutputDir=$stageRelease" (Join-Path $Root 'installer\ScopeFind.iss') 2>&1 | Out-File -LiteralPath (Join-Path $staging 'installer.log') -Encoding utf8
+    if ($LASTEXITCODE -ne 0) {
+        Get-Content -LiteralPath (Join-Path $staging 'installer.log') -Tail 40
+        throw "Inno Setup failed. Log: $(Join-Path $staging 'installer.log')"
+    }
+    if (-not (Test-Path -LiteralPath $releaseSetup)) { throw "Missing installer output: $releaseSetup" }
+    $setupVersion = (Get-Item -LiteralPath $releaseSetup).VersionInfo.FileVersion
+    if ([string]::IsNullOrEmpty($setupVersion) -or -not $setupVersion.StartsWith($version)) {
+        throw "Installer version mismatch: $releaseSetup ($setupVersion != $version)"
+    }
+
+    Write-Step '[6/7] SHA256'
     @(
         "$(Get-Sha256 $releaseZip) *$(Split-Path -Leaf $releaseZip)"
-        "$(Get-Sha256 $devZip) *$(Split-Path -Leaf $devZip)"
+        "$(Get-Sha256 $releaseSetup) *$(Split-Path -Leaf $releaseSetup)"
     ) | Set-Content -LiteralPath $releaseSha -Encoding ASCII
 
-    Write-Step '[6/6] Publish'
+    Write-Step '[7/7] Publish'
     New-Item -ItemType Directory -Force -Path $dist | Out-Null
     Publish-PackageSet $Root $staging $dist
     Remove-ManagedPath $staging
@@ -164,6 +190,7 @@ try {
     Write-Info "  dev     : $(Join-Path $dist ("dev/" + (Split-Path -Leaf $devZip)))"
     Write-Info "  unpack  : $(Join-Path $dist 'release/unpack')"
     Write-Info "  release : $(Join-Path $dist ("release/" + (Split-Path -Leaf $releaseZip)))"
+    Write-Info "  setup   : $(Join-Path $dist ("release/" + (Split-Path -Leaf $releaseSetup)))"
     Write-Info "  sha256  : $(Join-Path $dist 'release/SHA256SUMS.txt')"
 }
 catch {

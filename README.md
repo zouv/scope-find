@@ -59,7 +59,9 @@ ScopeFind 是一个原生 Windows 桌面搜索工具。它只索引你明确添�
 
 ## 快速开始
 
-1. 从 [Releases](../../releases/latest) 下载 Windows x64 发布包，**完整解压**后双击 `ScopeFind.exe`。Release 包已包含 .NET Desktop Runtime，可免安装运行；不要只单独移动 EXE。
+1. 从 [Releases](../../releases/latest) 下载 Windows x64 发布包：
+   - `ScopeFind_<版本>_win-x64-setup.exe`：安装版，per-user 安装到 `%LOCALAPPDATA%\Programs\ScopeFind`，无需管理员权限，提供开始菜单 / 可选桌面快捷方式与卸载入口。
+   - `ScopeFind_<版本>_win-x64-unpack.zip`：免安装版，**完整解压**后双击 `ScopeFind.exe`；Release 包已包含 .NET Desktop Runtime。不要只单独移动 EXE。
 2. 打开设置（标题栏应用图标菜单 → 设置，或按 `Ctrl+P`）→「索引目录」→「浏览」，添加一个常用目录。深度 `1` 只索引直接子项，`0` 表示不限；默认不扫描任何目录。
 3. 在搜索框输入查询，例如：
 
@@ -148,7 +150,7 @@ sh manager.sh verify   # test + 严格编译 + 文档体检
 sh manager.sh package  # 生成调试包与免安装发布包
 ```
 
-构建产物位于 `dist/dev`（Debug 调试包）与 `dist/release`（`unpack/`、免安装 ZIP、`SHA256SUMS.txt`）。Release 为 Windows x64 自包含包，Debug 包依赖 .NET 10 Desktop Runtime。
+构建产物位于 `dist/dev`（Debug 调试包）与 `dist/release`（`unpack/`、免安装 ZIP、per-user `setup.exe`、`SHA256SUMS.txt`）。Release 为 Windows x64 自包含包，Debug 包依赖 .NET 10 Desktop Runtime。
 
 ## manager.sh 命令一览
 
@@ -165,7 +167,7 @@ sh manager.sh package  # 生成调试包与免安装发布包
 | `status` | 查看是否在运行（pid、exe、启动时间） |
 | `test` | `dotnet test` |
 | `verify` | 交付前总检：test + 严格编译（warnaserror）+ check-docs |
-| `package` | 出包到 `dist/dev`（Debug 调试包）与 `dist/release`（`unpack/` + 免安装 zip + SHA256SUMS；本仓库实例先请求正常退出） |
+| `package` | 出包到 `dist/dev`（Debug 调试包）与 `dist/release`（`unpack/` + 免安装 zip + per-user setup + SHA256SUMS；本仓库实例先请求正常退出） |
 | `clean` | 清理 bin/obj、`dist/`、`.runtime/staging` |
 | `doctor` | 检查 .NET SDK / PowerShell / 目标框架 |
 | `check-docs` | 文档体系机械体检（同 `sh check-docs.sh`） |

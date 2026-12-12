@@ -76,7 +76,7 @@ scope-find — manager.sh（本项目所有命令的唯一来源）
   status       查看是否在运行（pid、exe、启动时间）
   test         dotnet test
   verify       交付前总检：test + 严格编译（warnaserror）+ check-docs
-  package      出包到 dist/dev 与 dist/release（本仓库实例先请求正常退出）
+  package      出包到 dist/dev 与 dist/release（含 per-user setup；本仓库实例先请求正常退出）
   clean        清理 bin/obj、dist/、.runtime/staging
   doctor       检查 .NET SDK / PowerShell / 目标框架
   check-docs   文档体系机械体检（同 sh check-docs.sh）
