@@ -244,6 +244,11 @@
                             AutomationProperties.Name="最近搜索" ToolTip="最近搜索（Alt+↓）">
                         <TextBlock Text="&#xE81C;" Style="{StaticResource SfGlyph}" FontSize="14" />
                     </Button>
+                    <Button x:Name="ClearButton" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"
+                            Style="{StaticResource InlineIconButton}" Click="ClearClick" Visibility="Collapsed"
+                            AutomationProperties.Name="清空搜索" ToolTip="清空搜索（Esc）">
+                        <TextBlock Text="&#xE711;" Style="{StaticResource SfGlyph}" FontSize="12" />
+                    </Button>
                 </Grid>
                 <ComboBox x:Name="FilterBox" Grid.Column="1" Margin="8,0,0,0" DisplayMemberPath="Label"
                           AutomationProperties.Name="搜索过滤器" SelectionChanged="FilterChanged" VerticalContentAlignment="Center" />

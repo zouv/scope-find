@@ -342,12 +342,21 @@ public partial class MainWindow : Window
             SetMenus();
         }
         finally { composing = false; }
+        UpdateSearchActionIcon();
         ResetPage();
         SearchBox.Focus();
     }
 
+    private void UpdateSearchActionIcon()
+    {
+        var hasText = !string.IsNullOrEmpty(SearchBox.Text);
+        RecentButton.Visibility = hasText ? Visibility.Collapsed : Visibility.Visible;
+        ClearButton.Visibility = hasText ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void SearchTextChanged(object sender, TextChangedEventArgs e)
     {
+        UpdateSearchActionIcon();
         if (!initialized || composing) return;
         if (desktop.LiveSearch)
         {
@@ -518,9 +527,10 @@ public partial class MainWindow : Window
         HwndSource.FromHwnd(hwnd)?.AddHook(WindowProc);
     }
 
-    // WindowStyle=None drops the system work-area clamp on maximise. Keep the window
-    // inside the monitor work area instead of covering the taskbar.
-    private static IntPtr WindowProc(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    // WindowStyle=None drops the system work-area clamp and MinWidth/MinHeight tracking on resize.
+    // Keep the window inside the monitor work area and enforce MinWidth/MinHeight in physical pixels,
+    // otherwise the title-bar buttons can be clipped when the window is dragged narrower than MinWidth.
+    private IntPtr WindowProc(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (message != WmGetMinMaxInfo) return IntPtr.Zero;
         var monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
@@ -534,6 +544,11 @@ public partial class MainWindow : Window
         mmi.MaxPosition.Y = Math.Abs(work.Top - bounds.Top);
         mmi.MaxSize.X = Math.Abs(work.Right - work.Left);
         mmi.MaxSize.Y = Math.Abs(work.Bottom - work.Top);
+        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+        mmi.MinTrackSize.X = (int)Math.Ceiling(MinWidth * dpi.DpiScaleX);
+        mmi.MinTrackSize.Y = (int)Math.Ceiling(MinHeight * dpi.DpiScaleY);
+        mmi.MaxTrackSize.X = Math.Max(mmi.MinTrackSize.X, Math.Abs(work.Right - work.Left));
+        mmi.MaxTrackSize.Y = Math.Max(mmi.MinTrackSize.Y, Math.Abs(work.Bottom - work.Top));
         Marshal.StructureToPtr(mmi, lParam, true);
         handled = true;
         return IntPtr.Zero;
