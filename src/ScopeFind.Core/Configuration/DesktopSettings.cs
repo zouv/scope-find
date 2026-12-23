@@ -10,9 +10,8 @@ public sealed record HistoryPolicy(int Days = 90, int Limit = 100)
 
     internal HistoryPolicy Validate()
     {
-        // At 250 entries even fully escaped 2,048-character queries fit the history file limit.
-        if (Days is < 1 or > 3650 || Limit is < 1 or > 250)
-            throw new ArgumentException("历史保留天数必须在 1–3650 之间，保留条数必须在 1–250 之间。");
+        if (Days is < 1 or > 3650 || Limit is < 10 or > 1000)
+            throw new ArgumentException("历史保留天数必须在 1–3650 之间，保留条数必须在 10–1000 之间。");
         return this;
     }
 }

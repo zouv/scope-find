@@ -41,8 +41,9 @@
 - CLI：LaunchSearch.Parse / Compose → App.OnStartup → InstanceChannel.SendAsync / ListenAsync → MainWindow.Receive。
 - 关窗驻留：MainWindow.OnClosing → UpdateTrayIcon → 隐藏；托盘、全局键和重复启动共用 ActivateForSearch；明确退出走 RequestExit。
 - 标题栏与菜单：MainWindow.xaml 的 WindowChrome → AppMenuClick／MinimizeClick／MaximizeClick／CloseClick；最大化边界由 WindowProc(WM_GETMINMAXINFO) 限制在工作区；AppMenuButton.ContextMenu 提供设置／关于／退出。
-- 搜索帮助与最近搜索：SyntaxClick → SyntaxPopup（SyntaxHelpView）；QuickHistoryClick → BuildRecentChoices（合并持久历史与 sessionRecent）→ RecentPopup。
+- 搜索帮助与最近搜索：SyntaxClick → SyntaxPopup（SyntaxHelpView）；QuickHistoryClick → BuildRecentChoices（合并持久历史与 sessionRecent）→ RecentPopup；HistoryClick 关闭 RecentPopup 后经 Dispatcher 延迟打开 HistoryWindow（FindBox 关键词筛选）。
 - 样式：Appearance.Apply 切换 Fluent 调色资源和 SfOptionCheck；主菜单静态弹出模板见 MainMenuStyles；Appearance.BindCaption／PrepareDialog 在 SourceInitialized 设置深色标题栏并移除对话框最小化；MainWindow.AboutClick 打开 AboutWindow。
+- 快捷键捕捉：OptionsWindow.ShortcutBoxPreviewKeyDown → ShortcutGesture.TryCapture／Parse；聚焦时经 DesktopIntegration.SuspendHotkey 暂停全局热键，Esc 清空、Tab 切换。
 - 预设与历史：MainWindow.RebuildChoices / CommitSearch → PresetsWindow / SearchPreferencesStore；兼容导入 EverythingPresets.Import。
 - EFU：MainWindow.OpenSnapshotAsync → FileListSnapshot.OpenAsync → ResultFiles.ParseEfu；导出 ResultFiles.WriteQuery。
 - 应用图标：docs/icons/scope-find.svg → _build.py → scope-find.ico；ScopeFind.App.csproj 将同一 ICO 用于 EXE 和 WPF Resource，App.xaml 的 DesktopWindow 样式引用它。
@@ -79,6 +80,11 @@
 - 语法帮助是锚定在搜索栏 “?” 按钮的无边框 `Popup`，内容用 `Run` 分色而非富文本控件；浮层用 `StaysOpen=True`，由主窗口 `PreviewMouseDown`、`Deactivated` 和 Esc 统一关闭，避免与 `StaysOpen=False` 的按钮切换冲突。
 - WPF Fluent 顶层菜单有额外垂直留白，子菜单还带独立界面动画。仅主菜单替换为静态、非透明 Popup 模板，保留 MenuItem 的按键、访问键和展开放置行为；不要通过重建菜单或计时器隐藏闪动。
 - 选项复选框的显式样式必须基于当前主题的隐式样式并使用动态资源；否则可能回落到系统默认黑字模板。
+- Fluent TextBox 模板内置约 30px 的清空 X 按钮，会从宽度中扣除；窄输入框不能只按文字宽度设定，OptionsWindow 的数字与快捷键输入框已加宽并压缩左右内边距。
+- 从 Popup 内按钮打开模态窗口要经 Dispatcher 延迟到当前输入事件结束后（如最近搜索的“查找全部搜索历史”），否则关闭 Popup 时同步 ShowDialog 可能吞掉点击。
+- Popup 内容在逻辑树上挂在主窗口下，鼠标预览事件会先经过主窗口的 WindowPreviewMouseDown；关闭浮层的“外部点击”判断必须排除 Popup.Child 及其后代，否则点击浮层内按钮会被当成外部点击直接关掉浮层。
+- 快捷键输入框只读并由 PreviewKeyDown 直接捕捉组合键，聚焦期间暂停全局热键以免按到当前热键时触发主窗口；旧版本历史条数 1–9 载入时提升为 10。
+- 设置窗口不重复显示标题栏已有的大标题与“本机配置”标记，内容区直接从分类页标题开始。
 
 - 不要求管理员权限，优先按目录裁剪和兼容普通目录/UNC，不在默认发布里实现 NTFS/USN 卷快路径或全文。保存的是索引数据，不是 Everything DB 格式。
 - 普通任意位置子串匹配仍可能扫候选；starts-with/精确父目录/扩展名和 under: 可借 B-tree。深页 OFFSET 比浅页昂贵；可先缩小条件。避免为短名称/高更新目录默认写入三元组倒排索引。

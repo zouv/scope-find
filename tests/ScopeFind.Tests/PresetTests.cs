@@ -40,16 +40,19 @@ public sealed class PresetTests
         using var box = new Sandbox();
         var store = new SearchPreferencesStore(box.Store.ProfileDirectory);
         var file = Path.Combine(box.Store.ProfileDirectory, "SearchHistory.json");
-        Assert.Empty(store.PruneHistory(new(8, 2)));
+        Assert.Empty(store.PruneHistory(new(8, 10)));
         Assert.False(File.Exists(file));
         var now = DateTime.UtcNow;
-        store.Remember([new("older than 8 days", now.AddDays(-9)), new("yesterday", now.AddDays(-1)),
-            new("two days ago", now.AddDays(-2)), new("yesterday", now.AddDays(-4))], "latest");
-        Assert.Equal(new[] { "latest", "yesterday", "two days ago", "older than 8 days" }, store.LoadHistory().Select(h => h.Text));
-        Assert.Equal(new[] { "latest", "yesterday" }, store.PruneHistory(new(8, 2)).Select(h => h.Text));
-        Assert.Equal(new[] { "latest", "yesterday" }, store.LoadHistory().Select(h => h.Text));
-        Assert.Single(store.LoadHistory(new(365, 1)));
-        Assert.Throws<ArgumentException>(() => store.LoadHistory(new(0, 1)));
+        var seeded = Enumerable.Range(0, 10).Select(i => new HistoryItem($"item {i}", now.AddMinutes(-i))).Append(new HistoryItem("older than 8 days", now.AddDays(-9))).ToArray();
+        store.Remember(seeded, "latest");
+        Assert.Equal(12, store.LoadHistory().Count);
+        var pruned = store.PruneHistory(new(8, 10));
+        Assert.Equal(10, pruned.Count);
+        Assert.Equal("latest", pruned[0].Text);
+        Assert.DoesNotContain("older than 8 days", pruned.Select(h => h.Text));
+        Assert.Equal(10, store.LoadHistory().Count);
+        Assert.Throws<ArgumentException>(() => store.LoadHistory(new(0, 10)));
+        Assert.Throws<ArgumentException>(() => store.LoadHistory(new(8, 9)));
     }
 
     [Fact]

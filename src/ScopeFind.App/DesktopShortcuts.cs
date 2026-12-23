@@ -43,6 +43,16 @@ internal readonly record struct ShortcutGesture(ModifierKeys Modifiers, Key Key)
         ((Modifiers & ModifierKeys.Alt) != 0 ? "Alt+" : "") +
         ((Modifiers & ModifierKeys.Shift) != 0 ? "Shift+" : "") +
         (Key is >= Key.D0 and <= Key.D9 ? (Key - Key.D0).ToString(System.Globalization.CultureInfo.InvariantCulture) : Key.ToString());
+
+    internal static bool TryCapture(ModifierKeys modifiers, Key key, out ShortcutGesture gesture)
+    {
+        gesture = default;
+        if ((modifiers & ~(ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift)) != ModifierKeys.None) return false;
+        var supported = key is (>= Key.A and <= Key.Z) or (>= Key.D0 and <= Key.D9) or (>= Key.F1 and <= Key.F12) or Key.Space;
+        if (!supported) return false;
+        gesture = new(modifiers, key);
+        return true;
+    }
 }
 
 internal sealed class DesktopShortcuts

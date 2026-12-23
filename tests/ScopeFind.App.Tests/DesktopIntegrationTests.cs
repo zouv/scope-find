@@ -32,6 +32,21 @@ public sealed class DesktopIntegrationTests
     }
 
     [Fact]
+    public void ShortcutCaptureFormatsSupportedCombinations()
+    {
+        Assert.True(ShortcutGesture.TryCapture(ModifierKeys.Control | ModifierKeys.Alt, Key.A, out var letter));
+        Assert.Equal("Ctrl+Alt+A", letter.ToString());
+        Assert.True(ShortcutGesture.TryCapture(ModifierKeys.Control | ModifierKeys.Shift, Key.D1, out var digit));
+        Assert.Equal("Ctrl+Shift+1", digit.ToString());
+        Assert.True(ShortcutGesture.TryCapture(ModifierKeys.None, Key.F5, out var function));
+        Assert.Equal("F5", function.ToString());
+        Assert.True(ShortcutGesture.TryCapture(ModifierKeys.Alt, Key.Space, out var space));
+        Assert.Equal("Alt+Space", space.ToString());
+        Assert.False(ShortcutGesture.TryCapture(ModifierKeys.Control, Key.Enter, out _));
+        Assert.False(ShortcutGesture.TryCapture(ModifierKeys.Windows, Key.A, out _));
+    }
+
+    [Fact]
     public async Task ManagedExitEndpointIgnoresInvalidCommandsAndReportsBusyOrAccepted()
     {
         var name = "ScopeFind.Test.Exit." + Guid.NewGuid();

@@ -39,19 +39,25 @@
             <Setter Property="Background" Value="{DynamicResource SfSubtle}" /><Setter Property="Padding" Value="13,11" />
             <Setter Property="Margin" Value="0,0,0,11" />
         </Style>
+        <Style x:Key="ShortcutBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="Width" Value="168" />
+            <Setter Property="MaxLength" Value="64" />
+            <Setter Property="Padding" Value="4,5,0,6" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTip" Value="点击后按下快捷键组合；Esc 清空，Tab 切换" />
+            <Style.Triggers>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource SfAccent}" />
+                    <Setter Property="Background" Value="{DynamicResource SfAccentWash}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
     <Grid Margin="16,15,16,12">
-        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <DockPanel Margin="1,0,1,13">
-            <Border DockPanel.Dock="Right" VerticalAlignment="Center" Background="{DynamicResource SfAccentWash}" CornerRadius="4" Padding="8,3">
-                <TextBlock Text="本机配置" Foreground="{DynamicResource SfAccentOnWash}" FontSize="12" />
-            </Border>
-            <StackPanel>
-                <TextBlock Text="ScopeFind 设置" FontSize="23" FontWeight="SemiBold" />
-                <TextBlock Text="配置窗口行为、搜索方式和索引范围" Style="{StaticResource SfMutedText}" Margin="0,3,0,0" />
-            </StackPanel>
-        </DockPanel>
-        <Grid Grid.Row="1">
+        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="166" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Border Style="{StaticResource SfPanel}" Background="{DynamicResource SfSubtle}" Padding="7,6">
                 <ListBox x:Name="Navigation" Style="{DynamicResource {x:Type ListBox}}" Background="Transparent" BorderThickness="0"
@@ -106,7 +112,7 @@
                                     <TextBlock Text="关闭后，按 Enter 或点“搜索”才提交新关键词。" Style="{StaticResource SfMutedText}" Margin="0,0,0,10" />
                                     <StackPanel Orientation="Horizontal">
                                         <Label Content="每页结果数" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Target="{Binding ElementName=LimitBox}" Padding="0,0,10,0" />
-                                        <TextBox x:Name="LimitBox" Width="70" MaxLength="4" VerticalContentAlignment="Center" />
+                                        <TextBox x:Name="LimitBox" Width="84" MaxLength="4" Padding="4,5,0,6" VerticalContentAlignment="Center" />
                                         <TextBlock Text="1–5000" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SfMuted}" />
                                     </StackPanel>
                                 </StackPanel></Border>
@@ -125,20 +131,20 @@
                             <StackPanel x:Name="ShortcutsPage" Visibility="Collapsed">
                                 <Border Style="{StaticResource Field}"><StackPanel>
                                     <TextBlock Text="全局快捷键" Style="{StaticResource PageSection}" />
-                                    <DockPanel><TextBox x:Name="GlobalKeyBox" DockPanel.Dock="Right" Width="132" MaxLength="64" VerticalContentAlignment="Center" />
+                                    <DockPanel><TextBox x:Name="GlobalKeyBox" Style="{StaticResource ShortcutBox}" DockPanel.Dock="Right" />
                                         <Label Content="唤起主窗口" Target="{Binding ElementName=GlobalKeyBox}" Padding="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" />
                                     </DockPanel>
                                     <TextBlock Text="窗口未激活时也有效；默认不注册。Windows 会检查是否已被占用。" Style="{StaticResource SfMutedText}" Margin="0,7,0,0" />
                                 </StackPanel></Border>
                                 <Border Style="{StaticResource Field}"><StackPanel>
                                     <TextBlock Text="窗口内快捷键" Style="{StaticResource PageSection}" />
-                                    <DockPanel Margin="0,0,0,5"><TextBox x:Name="FocusKeyBox" DockPanel.Dock="Right" Width="132" MaxLength="64" VerticalContentAlignment="Center" /><Label Content="聚焦搜索框" Target="{Binding ElementName=FocusKeyBox}" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" Padding="0" /></DockPanel>
-                                    <DockPanel Margin="0,0,0,5"><TextBox x:Name="OptionsKeyBox" DockPanel.Dock="Right" Width="132" MaxLength="64" VerticalContentAlignment="Center" /><Label Content="打开选项" Target="{Binding ElementName=OptionsKeyBox}" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" Padding="0" /></DockPanel>
-                                    <DockPanel Margin="0,0,0,5"><TextBox x:Name="AdvancedKeyBox" DockPanel.Dock="Right" Width="132" MaxLength="64" VerticalContentAlignment="Center" /><Label Content="高级搜索" Target="{Binding ElementName=AdvancedKeyBox}" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" Padding="0" /></DockPanel>
-                                    <DockPanel Margin="0,0,0,5"><TextBox x:Name="HistoryKeyBox" DockPanel.Dock="Right" Width="132" MaxLength="64" VerticalContentAlignment="Center" /><Label Content="查看搜索历史" Target="{Binding ElementName=HistoryKeyBox}" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" Padding="0" /></DockPanel>
-                                    <DockPanel><TextBox x:Name="RefreshKeyBox" DockPanel.Dock="Right" Width="132" MaxLength="64" VerticalContentAlignment="Center" /><Label Content="校准索引" Target="{Binding ElementName=RefreshKeyBox}" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" Padding="0" /></DockPanel>
+                                    <DockPanel Margin="0,0,0,5"><TextBox x:Name="FocusKeyBox" Style="{StaticResource ShortcutBox}" DockPanel.Dock="Right" /><Label Content="聚焦搜索框" Target="{Binding ElementName=FocusKeyBox}" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" Padding="0" /></DockPanel>
+                                    <DockPanel Margin="0,0,0,5"><TextBox x:Name="OptionsKeyBox" Style="{StaticResource ShortcutBox}" DockPanel.Dock="Right" /><Label Content="打开选项" Target="{Binding ElementName=OptionsKeyBox}" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" Padding="0" /></DockPanel>
+                                    <DockPanel Margin="0,0,0,5"><TextBox x:Name="AdvancedKeyBox" Style="{StaticResource ShortcutBox}" DockPanel.Dock="Right" /><Label Content="高级搜索" Target="{Binding ElementName=AdvancedKeyBox}" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" Padding="0" /></DockPanel>
+                                    <DockPanel Margin="0,0,0,5"><TextBox x:Name="HistoryKeyBox" Style="{StaticResource ShortcutBox}" DockPanel.Dock="Right" /><Label Content="查看搜索历史" Target="{Binding ElementName=HistoryKeyBox}" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" Padding="0" /></DockPanel>
+                                    <DockPanel><TextBox x:Name="RefreshKeyBox" Style="{StaticResource ShortcutBox}" DockPanel.Dock="Right" /><Label Content="校准索引" Target="{Binding ElementName=RefreshKeyBox}" VerticalAlignment="Center" Style="{StaticResource FieldLabel}" Padding="0" /></DockPanel>
                                 </StackPanel></Border>
-                                <TextBlock Text="输入 Ctrl+Alt+Space、Ctrl+F 或 F5 等组合；留空表示禁用。Enter、Esc、翻页和标准编辑命令不在此修改。" Style="{StaticResource SfMutedText}" />
+                                <TextBlock Text="点击输入框后直接按下组合键（如 Ctrl+Alt+Space、Ctrl+F 或 F5）；Esc 清空以禁用，Tab 切换下一项。Enter、翻页和标准编辑命令不在此修改。" Style="{StaticResource SfMutedText}" />
                             </StackPanel>
                             <StackPanel x:Name="HistoryPage" Visibility="Collapsed">
                                 <Border Style="{StaticResource Field}"><StackPanel>
@@ -147,11 +153,11 @@
                                     <TextBlock Text="在结果列表中选择文件后记录当前查询；只输入或浏览结果不会记录。关闭此选项不会自动删除既有历史。" Style="{StaticResource SfMutedText}" />
                                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                         <Label Target="{Binding ElementName=DaysBox}" Content="保留天数" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Padding="0,0,9,0" />
-                                        <TextBox x:Name="DaysBox" Width="64" MaxLength="4" VerticalContentAlignment="Center" />
+                                        <TextBox x:Name="DaysBox" Width="84" MaxLength="4" Padding="4,5,0,6" VerticalContentAlignment="Center" />
                                         <Label Target="{Binding ElementName=HistoryLimitBox}" Content="最多条数" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Padding="18,0,9,0" />
-                                        <TextBox x:Name="HistoryLimitBox" Width="64" MaxLength="3" VerticalContentAlignment="Center" />
+                                        <TextBox x:Name="HistoryLimitBox" Width="84" MaxLength="4" Padding="4,5,0,6" VerticalContentAlignment="Center" />
                                     </StackPanel>
-                                    <TextBlock Margin="0,7,0,0" Text="1–3650 天 / 1–250 条。应用保留规则时会清理超限记录。" Style="{StaticResource SfMutedText}" />
+                                    <TextBlock Margin="0,7,0,0" Text="1–3650 天 / 10–1000 条。应用保留规则时会清理超限记录。" Style="{StaticResource SfMutedText}" />
                                 </StackPanel></Border>
                                 <Border Style="{StaticResource Field}"><StackPanel>
                                     <TextBlock Text="隐私管理" Style="{StaticResource PageSection}" />
@@ -249,7 +255,7 @@
                 </DockPanel>
             </Border>
         </Grid>
-        <Grid Grid.Row="2" Margin="0,9,0,0">
+        <Grid Grid.Row="1" Margin="0,9,0,0">
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
             <TextBlock x:Name="Feedback" Margin="1,0,1,7" Style="{StaticResource SfMutedText}" AutomationProperties.LiveSetting="Polite" />
             <DockPanel Grid.Row="1">

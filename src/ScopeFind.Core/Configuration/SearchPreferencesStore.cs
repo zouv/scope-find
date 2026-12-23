@@ -55,7 +55,7 @@ public sealed class SearchPreferencesStore(string profileDirectory)
     {
         if (!File.Exists(path)) return default;
         using var stream = File.OpenRead(path);
-        if (stream.Length > 4_000_000) throw new InvalidDataException("搜索预设或历史文件超过大小限制。");
+        if (stream.Length > 16_000_000) throw new InvalidDataException("搜索预设或历史文件超过大小限制。");
         return JsonSerializer.Deserialize<T>(stream, Format) ?? throw new InvalidDataException("搜索预设或历史文件无效。");
     }
 

@@ -28,7 +28,8 @@ public partial class MainWindow
     {
         if (!CanChangeSettings() || settingsDialog is not null || maintaining) return;
         var dialog = new OptionsWindow(settings, store.DatabaseFile, engine.Status, page,
-            draft => ApplySettingsAsync(draft, validateShortcuts: true), MaintainIndexAsync, ClearStoredHistoryAsync) { Owner = this };
+            draft => ApplySettingsAsync(draft, validateShortcuts: true), MaintainIndexAsync, ClearStoredHistoryAsync,
+            () => desktopIntegration.SuspendHotkey()) { Owner = this };
         settingsDialog = dialog;
         try { _ = dialog.ShowDialog(); }
         finally

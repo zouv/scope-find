@@ -127,8 +127,14 @@ public partial class MainWindow
         if (!initialized || closing) return;
         RecentPopup.IsOpen = false;
         if (!desktop.RecordHistory) { Warn("搜索历史当前已关闭，可在“历史”菜单中启用。"); return; }
-        var window = new HistoryWindow(history) { Owner = this };
-        if (window.ShowDialog() == true) SetQuery(window.Query, options);
+        // Opened from a Popup button, showing the modal dialog synchronously while the
+        // popup window is being torn down can swallow the click; defer to the next frame.
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (closing) return;
+            var window = new HistoryWindow(history) { Owner = this };
+            if (window.ShowDialog() == true) SetQuery(window.Query, options);
+        }, System.Windows.Threading.DispatcherPriority.Normal);
     }
 
     private void QuickHistoryClick(object sender, RoutedEventArgs e)

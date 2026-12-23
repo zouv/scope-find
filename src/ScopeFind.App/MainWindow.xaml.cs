@@ -12,6 +12,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using ScopeFind.Core.Configuration;
 using ScopeFind.Core.Indexing;
@@ -479,8 +480,19 @@ public partial class MainWindow : Window
 
     private void WindowPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (RecentButton.IsMouseOver || SyntaxHelpButton.IsMouseOver) return;
+        // Popup content is logically under the window, so its preview events tunnel through
+        // here too; only outside clicks should close an open popup.
+        var source = e.OriginalSource as DependencyObject;
+        if (RecentButton.IsMouseOver || SyntaxHelpButton.IsMouseOver ||
+            IsInPopup(source, RecentPopup) || IsInPopup(source, SyntaxPopup)) return;
         ClosePopups();
+    }
+
+    private static bool IsInPopup(DependencyObject? source, Popup popup)
+    {
+        for (var current = source; current is not null; current = current is Visual ? VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current))
+            if (ReferenceEquals(current, popup.Child)) return true;
+        return false;
     }
 
     private void WindowDeactivated(object sender, EventArgs e) => ClosePopups();

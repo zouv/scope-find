@@ -136,7 +136,7 @@
                     <Button.ContextMenu>
                         <ContextMenu Closed="AppMenuClosed">
                             <MenuItem Header="设置(_S)…" Click="OptionsClick" InputGestureText="Ctrl+P" />
-                            <MenuItem Header="ScopeFind(_X)" Click="AboutClick" />
+                            <MenuItem Header="关于(_X)…" Click="AboutClick" />
                             <Separator />
                             <MenuItem Header="退出(_X)" Click="ExitClick" />
                         </ContextMenu>

@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -115,11 +116,15 @@ public sealed class WindowWorkflowTests
                             await Until(() => ((DataGrid)dialog.FindName("IndexRows")).Items.Count == 1);
                             Assert.False(apply.IsEnabled);
                             SelectPage("Shortcuts");
-                            shortcuts.Text = "Ctrl+C";
+                            PressShortcut(shortcuts, Key.F6);
+                            Assert.Equal("F6", shortcuts.Text);
+                            var refreshKey = (TextBox)dialog.FindName("RefreshKeyBox");
+                            PressShortcut(refreshKey, Key.F6);
                             Click(apply);
                             await Until(() => feedback.Text.Contains("冲突", StringComparison.Ordinal));
                             Assert.Null(store.Load().Desktop);
-                            shortcuts.Text = "F6";
+                            PressShortcut(refreshKey, Key.F5);
+                            Assert.Equal("F5", refreshKey.Text);
                             SelectPage("Appearance");
                             ((ComboBox)dialog.FindName("ThemeBox")).SelectedIndex = 2;
                             ((CheckBox)dialog.FindName("CompactToggle")).IsChecked = false;
@@ -149,6 +154,14 @@ public sealed class WindowWorkflowTests
                             await Until(() => apply.IsEnabled);
                             SelectPage("History");
                             ((CheckBox)dialog.FindName("HistoryToggle")).IsChecked = true;
+                            var historyLimit = (TextBox)dialog.FindName("HistoryLimitBox");
+                            historyLimit.ApplyTemplate();
+                            dialog.UpdateLayout();
+                            if (!SystemParameters.HighContrast)
+                            {
+                                var host = Assert.IsAssignableFrom<FrameworkElement>(historyLimit.Template.FindName("PART_ContentHost", historyLimit));
+                                Assert.True(host.ActualWidth >= 40, $"History limit input content width {host.ActualWidth} leaves text hidden behind the clear button.");
+                            }
                             Click((Button)dialog.FindName("CancelButton"));
 
                             void SelectPage(string name) => navigation.SelectedItem = navigation.Items.OfType<ListBoxItem>().Single(i => (string?)i.Tag == name);
@@ -172,6 +185,39 @@ public sealed class WindowWorkflowTests
                     Click(manual);
                     await Until(() => Names().SequenceEqual(["report receipt.txt"]));
                     Assert.False(File.Exists(Path.Combine(profile, "SearchHistory.json")));
+
+                    var recordMenu = (MenuItem)window.FindName("RecordHistoryMenu");
+                    recordMenu.IsChecked = true;
+                    recordMenu.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, recordMenu));
+                    await Until(() => store.Load().Desktop?.RecordHistory == true);
+                    await dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+                    grid.SelectedItems.Clear();
+                    grid.SelectedIndex = 0;
+                    await Until(() => File.Exists(Path.Combine(profile, "SearchHistory.json")));
+                    var recentButton = (Button)window.FindName("RecentButton");
+                    var recentPopup = (Popup)window.FindName("RecentPopup");
+                    var historyAll = (Button)window.FindName("RecentHistoryAll");
+                    recentButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, recentButton));
+                    await Until(() => recentPopup.IsOpen && historyAll.Visibility == Visibility.Visible);
+                    historyAll.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseDownEvent });
+                    Assert.True(recentPopup.IsOpen);
+                    HistoryWindow? historyDialog = null;
+                    var historyCheck = dispatcher.InvokeAsync(() =>
+                    {
+                        historyDialog = Assert.Single(window.OwnedWindows.OfType<HistoryWindow>());
+                        try
+                        {
+                            var find = (TextBox)historyDialog.FindName("FindBox");
+                            var list = (ListBox)historyDialog.FindName("HistoryList");
+                            find.Text = "missing";
+                            Assert.Empty(list.Items.Cast<object>());
+                            find.Text = "receipt";
+                            Assert.Single(list.Items.Cast<object>());
+                        }
+                        finally { historyDialog.Close(); }
+                    }, DispatcherPriority.Background);
+                    historyAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, historyAll));
+                    await historyCheck.Task;
 
                     var terminated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                     window.Closed += (_, _) => terminated.TrySetResult();
@@ -282,6 +328,7 @@ public sealed class WindowWorkflowTests
         }, DispatcherPriority.Background);
         var appMenu = ((Button)window.FindName("AppMenuButton")).ContextMenu;
         var about = (MenuItem)appMenu.Items[1];
+        Assert.Contains("关于", about.Header.ToString()!, StringComparison.Ordinal);
         about.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, about));
         await check.Task;
     }
@@ -324,6 +371,15 @@ public sealed class WindowWorkflowTests
     }
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
+
+    private static void PressShortcut(TextBox box, Key key)
+    {
+        var args = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box)!, Environment.TickCount, key)
+        {
+            RoutedEvent = Keyboard.PreviewKeyDownEvent
+        };
+        box.RaiseEvent(args);
+    }
 
     private static System.Collections.Generic.IEnumerable<ResultIcon> IconsIn(DependencyObject root)
     {

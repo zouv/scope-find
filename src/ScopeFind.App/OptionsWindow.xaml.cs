@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Input;
 using Microsoft.Win32;
 using ScopeFind.Core.Configuration;
 using ScopeFind.Core.Indexing;
@@ -22,6 +23,8 @@ public partial class OptionsWindow : Window
     private readonly Func<ScopeSettings, Task<string?>> apply;
     private readonly Func<bool, Task> maintainIndex;
     private readonly Func<Task> clearHistory;
+    private readonly Func<IDisposable> suspendHotkey;
+    private IDisposable? hotkeyCapture;
     private IndexStatus indexStatus;
     private IndexStatus? lastPresentedStatus;
     private FrameworkElement? visiblePage;
@@ -31,11 +34,12 @@ public partial class OptionsWindow : Window
     private bool dirty;
 
     internal OptionsWindow(ScopeSettings settings, string databaseFile, IndexStatus status, OptionsPage initialPage,
-        Func<ScopeSettings, Task<string?>> apply, Func<bool, Task> maintainIndex, Func<Task> clearHistory)
+        Func<ScopeSettings, Task<string?>> apply, Func<bool, Task> maintainIndex, Func<Task> clearHistory, Func<IDisposable> suspendHotkey)
     {
         this.apply = apply;
         this.maintainIndex = maintainIndex;
         this.clearHistory = clearHistory;
+        this.suspendHotkey = suspendHotkey;
         indexStatus = status;
         InitializeComponent();
         Appearance.PrepareDialog(this);
@@ -55,6 +59,56 @@ public partial class OptionsWindow : Window
         AddHandler(ToggleButton.UncheckedEvent, new RoutedEventHandler(CheckChanged));
         AddHandler(Binding.SourceUpdatedEvent, new EventHandler<DataTransferEventArgs>((_, _) => MarkDirty()));
         ThemeBox.SelectionChanged += (_, _) => MarkDirty();
+        foreach (var box in ShortcutBoxes())
+        {
+            box.PreviewKeyDown += ShortcutBoxPreviewKeyDown;
+            box.GotKeyboardFocus += ShortcutBoxGotKeyboardFocus;
+            box.LostKeyboardFocus += ShortcutBoxLostKeyboardFocus;
+        }
+    }
+
+    private TextBox[] ShortcutBoxes() => [GlobalKeyBox, FocusKeyBox, OptionsKeyBox, AdvancedKeyBox, HistoryKeyBox, RefreshKeyBox];
+    private const string ShortcutCaptureHint = "正在捕捉快捷键：按下组合键；Esc 清空，Tab 切换。";
+
+    private void ShortcutBoxGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        hotkeyCapture ??= suspendHotkey();
+        SetFeedback(ShortcutCaptureHint);
+    }
+
+    private void ShortcutBoxLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (e.NewFocus is TextBox next && ShortcutBoxes().Contains(next)) return;
+        hotkeyCapture?.Dispose();
+        hotkeyCapture = null;
+        if (Feedback.Text == ShortcutCaptureHint) SetFeedback("");
+    }
+
+    private void ShortcutBoxPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not TextBox box) return;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.Tab && (Keyboard.Modifiers & ~ModifierKeys.Shift) == ModifierKeys.None) return;
+        if (key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None) return;
+        e.Handled = true;
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin) return;
+        if (key == Key.Escape)
+        {
+            if (box.Text.Length > 0) { box.Text = string.Empty; MarkDirty(); }
+            SetFeedback("已清空快捷键；应用后停用。");
+            return;
+        }
+        var modifiers = Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift);
+        if ((Keyboard.Modifiers & ModifierKeys.Windows) != 0 || !ShortcutGesture.TryCapture(modifiers, key, out var gesture))
+        {
+            SetFeedback("请使用 Ctrl、Alt、Shift 与字母、数字、Space 或 F1–F12 的组合。");
+            return;
+        }
+        try { _ = ShortcutGesture.Parse(gesture.ToString(), ReferenceEquals(box, GlobalKeyBox)); }
+        catch (ArgumentException ex) { SetFeedback(ex.Message); return; }
+        box.Text = gesture.ToString();
+        MarkDirty();
+        SetFeedback("");
     }
 
     private void SelectPage(OptionsPage selection) => Navigation.SelectedItem = Navigation.Items.OfType<ListBoxItem>()
@@ -274,7 +328,7 @@ public partial class OptionsWindow : Window
             Theme = (DisplayTheme)ThemeBox.SelectedIndex, CompactRows = CompactToggle.IsChecked == true,
             AlwaysOnTop = TopToggle.IsChecked == true, ShowMetadata = MetadataToggle.IsChecked == true, ShowTrayIcon = TrayToggle.IsChecked == true,
             CloseToTray = CloseToTrayToggle.IsChecked == true, LiveSearch = LiveToggle.IsChecked == true, RecordHistory = HistoryToggle.IsChecked == true, Shortcuts = shortcuts,
-            History = new(Number(DaysBox.Text, "历史保留天数", 1, 3650), Number(HistoryLimitBox.Text, "历史条数", 1, 250))
+            History = new(Number(DaysBox.Text, "历史保留天数", 1, 3650), Number(HistoryLimitBox.Text, "历史条数", 10, 1000))
         };
         return (new ScopeSettings(folders.Select(f => f.Build()).ToArray(), global, search, Number(LimitBox.Text, "每页结果数", 1, 5000))
             { Desktop = desktop }).Normalize();

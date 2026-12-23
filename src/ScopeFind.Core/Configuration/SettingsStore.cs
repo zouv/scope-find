@@ -136,7 +136,7 @@ public sealed class SettingsStore(string profileDirectory)
             ShowMetadata = Flag(map, "show_metadata"), ShowTrayIcon = Flag(map, "show_tray_icon"),
             CloseToTray = Flag(map, "close_to_tray"),
             LiveSearch = Flag(map, "live_search", true), RecordHistory = Flag(map, "record_history"),
-            History = new(Number(map, "history_days", HistoryPolicy.Default.Days), Number(map, "history_limit", HistoryPolicy.Default.Limit)),
+            History = new(Number(map, "history_days", HistoryPolicy.Default.Days), HistoryLimit(map)),
             Shortcuts = new(Get(map, "hotkey_show_window", defaults.ShowWindow), Get(map, "key_focus_search", defaults.FocusSearch),
                 Get(map, "key_options", defaults.Options), Get(map, "key_advanced_search", defaults.AdvancedSearch),
                 Get(map, "key_history", defaults.History), Get(map, "key_refresh", defaults.Refresh))
@@ -236,4 +236,10 @@ public sealed class SettingsStore(string profileDirectory)
     private static int Number(Dictionary<string, string> map, string key, int fallback) => !map.TryGetValue(key, out var s) ? fallback :
         int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var num) ? num :
             throw new FormatException($"INI 设置 {key} 必须是数字。");
+    // Older builds allowed 1–250; lift legacy small values into the current 10–1000 range.
+    private static int HistoryLimit(Dictionary<string, string> map)
+    {
+        var limit = Number(map, "history_limit", HistoryPolicy.Default.Limit);
+        return limit is >= 1 and < 10 ? 10 : limit;
+    }
 }

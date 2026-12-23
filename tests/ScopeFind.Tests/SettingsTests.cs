@@ -65,7 +65,11 @@ public sealed class SettingsTests
         Directory.CreateDirectory(box.Store.ProfileDirectory);
         File.WriteAllText(box.Store.FileName, "[Desktop]\nshow_metadata=1\n");
         Assert.Equal(DesktopSettings.Default with { ShowMetadata = true }, box.Store.Load().Desktop);
-        File.WriteAllText(box.Store.FileName, "[Desktop]\nhistory_limit=251\n");
+        File.WriteAllText(box.Store.FileName, "[Desktop]\nhistory_limit=8\n");
+        Assert.Equal(10, box.Store.Load().Desktop!.History.Limit);
+        File.WriteAllText(box.Store.FileName, "[Desktop]\nhistory_limit=1000\n");
+        Assert.Equal(1000, box.Store.Load().Desktop!.History.Limit);
+        File.WriteAllText(box.Store.FileName, "[Desktop]\nhistory_limit=1001\n");
         Assert.Throws<ArgumentException>(box.Store.Load);
         Assert.Throws<ArgumentException>(() => box.Store.Save(ScopeSettings.Empty with
         { Desktop = DesktopSettings.Default with { Shortcuts = ShortcutSettings.Default with { FocusSearch = "F5\nfoo=bar" } } }));

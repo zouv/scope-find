@@ -38,6 +38,37 @@ internal sealed class DesktopIntegration : IDisposable
         }
     }
 
+    private int suspendDepth;
+    private int suspendedId;
+
+    // Suspend the active global hotkey while a shortcut field is capturing keys,
+    // so pressing the current combination does not activate the main window.
+    internal IDisposable SuspendHotkey()
+    {
+        if (suspendDepth++ == 0 && activeId != 0)
+        {
+            Unregister(activeId);
+            suspendedId = activeId;
+        }
+        return new SuspendScope(this);
+    }
+
+    private void ResumeHotkey()
+    {
+        if (--suspendDepth > 0) return;
+        suspendDepth = 0;
+        var id = suspendedId;
+        suspendedId = 0;
+        if (id != 0 && id == activeId && activeKey is { } key && source is { IsDisposed: false })
+            _ = RegisterHotKey(source.Handle, id, ModNoRepeat | (uint)key.Modifiers, (uint)KeyInterop.VirtualKeyFromKey(key.Key));
+    }
+
+    private sealed class SuspendScope(DesktopIntegration owner) : IDisposable
+    {
+        private bool disposed;
+        public void Dispose() { if (disposed) return; disposed = true; owner.ResumeHotkey(); }
+    }
+
     internal HotkeyChange PrepareHotkey(ShortcutGesture? next)
     {
         if (next == activeKey) return new(this, 0, next, unchanged: true);
